@@ -19,12 +19,13 @@ O navegador carrega [`public/mesa.html`](../public/mesa.html), a folha de estilo
 | Corrigir uma habilidade de classe | Catálogo de classes e subclasses para os requisitos e a exibição. Módulos da classe e `regras.mjs` para gatilhos, custos, duração, limite e resolução. `mesa.mjs` para conectar a habilidade ao controle apropriado. |
 | Ajustar o filtro de livros | `livros-ficha-2014.mjs` para livros disponíveis durante a criação. `catalogo-magias-2014.mjs` para origens e filtros de acesso no grimório. |
 | Alterar capítulos do diário | `diario.mjs` para validação e normalização e `mesa.mjs` para a interface. Os capítulos ficam dentro da ficha do personagem. |
+| Alterar equipamentos ou moedas | `inventario.mjs` define os dados salvos dentro de cada ficha e o perfil da arma ativa. `inventario-ui.mjs` cuida do cadastro, dos filtros, da carteira e do seletor do simulador. `regras.mjs` usa esse perfil para calcular ataque e dano. |
 
 IDs de classe, subclasse, magia e personagem fazem parte dos dados gravados. Preserve a compatibilidade das fichas existentes se um identificador precisar mudar. Para efeitos de combate, registre também o que consome a ação, quando o recurso volta, o que encerra o efeito e como a falha ou o acerto crítico mudam o resultado.
 
 ## Persistência
 
-A chave atual no navegador é `grimorio-personagens-v2`. A chave `grimorio-ficha-v1` é lida para recuperar fichas antigas. O navegador mantém uma cópia enquanto a sincronização estiver indisponível.
+A chave atual no navegador é `grimorio-personagens-v2`. A chave `grimorio-ficha-v1` é lida para recuperar fichas antigas. O navegador mantém uma cópia enquanto a sincronização estiver indisponível. O inventário grava itens, carteira e seleção da arma dentro da ficha, com a mesma revisão usada pelo diário e pelos demais dados do personagem.
 
 Na publicação hospedada, [`/api/ficha`](../app/api/ficha/route.ts) usa a identidade fornecida pela camada de autenticação do ChatGPT Sites. As duas tabelas em [`drizzle/`](../drizzle/) guardam a ficha histórica e os personagens adicionais, respectivamente. A API usa uma revisão para cada gravação e retorna `409` quando outra versão já foi salva. Em um servidor próprio, a integração com a nuvem exige uma camada de autenticação confiável e configuração do D1. O modo local do navegador já funciona com o servidor de desenvolvimento.
 

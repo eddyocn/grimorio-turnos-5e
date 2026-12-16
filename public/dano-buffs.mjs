@@ -69,7 +69,7 @@ export function dadosBuff(magia, dados = {}, personalizado) {
     tipo: modelo.tipos?.includes(dados.tipo) ? dados.tipo : modelo.tipos?.[0] || modelo.tipo || '',
     alvo: nomeAlvo(dados.alvo),
     escolha: modelo.opcoes?.includes(dados.escolha) ? dados.escolha : modelo.opcoes?.[0] || '',
-    arma: String(dados.arma || '').slice(0, 24),
+    arma: String(dados.arma || '').slice(0, 48),
     origem: String(dados.origem || '').slice(0, 24),
     pessoal: dados.pessoal !== false,
     estado: modelo.uso && ['gasto','queimando','espera'].includes(dados.estado) ? dados.estado : '',
@@ -83,8 +83,8 @@ export function regrasBuffAtivo(efeitos, ficha, ataque) {
   return efeitos.filter(efeito => {
     const { modelo, buff, original } = efeito;
     if (buff.estado || !buff.pessoal || (modelo.equipamento && buff.arma !== (ataque.armaId || ficha.arma))) return false;
-    if (modelo.armaComum && ficha.bonusArma > 0) return false;
-    if (original === 'Shillelagh' && !['clava','bordao','bordao2'].includes(ficha.arma)) return false;
+    if (modelo.armaComum && (ataque.armaMagica ?? ficha.bonusArma > 0)) return false;
+    if (original === 'Shillelagh' && !['clava','bordao','bordao2'].includes(ataque.armaBase || ficha.arma)) return false;
     if (modelo.personalizado && buff.alvo && !alvoIgual(buff.alvo, ataque.alvo)) return false;
     if (modelo.gatilho === 'geral') return true;
     if (original === 'Bestow Curse' && buff.escolha !== 'Dano necrótico adicional') return false;

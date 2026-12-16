@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { armas, calcular, normalizar, rolarTurno } from '../public/regras.mjs';
+import { chaveArma, mudarEquipamento, normalizarInventario, totalEmOuro } from '../public/inventario.mjs';
+
+const espada = {
+  id: '9be84efc-069c-4e18-a44f-be9bd7a75a32',
+  nome: 'Espada da Brasa',
+  descricao: 'A lâmina fica quente ao toque.',
+  categoria: 'arma',
+  quantidade: 1,
+  equipado: true,
+  arma: { base: 'longa', bonus: 1, adicionais: [{ dados: 1, dado: 6, tipo: 'de fogo', fixo: 2 }] },
+};
+const arco = {
+  id: '01950a29-7046-48b7-b0b1-2a6ef8327891',
+  nome: 'Arco da Vigília',
+  categoria: 'arma',
+  quantidade: 1,
+  equipado: true,
+  arma: { base: 'arcoLongo', dados: 2, dado: 6, bonus: 2 },
+};
+const fichas = {
+  nivel: 9, classe: 'paladino', for: 18, des: 16, arma: 'longa', bonusArma: 0,
+};
+const atacar = (ficha, rng, defesas = {}) => rolarTurno(ficha, { acao: 'arma', ca: 16, modo: 'normal', defesas }, () => rng);
+
+test('fichas antigas começam com uma mochila vazia e mantêm a arma da ficha', () => {
+  const ficha = normalizar(fichas);
+  assert.deepEqual(ficha.inventario, { itens: [], moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, armaAtiva: '' });
+  assert.equal(calcular(ficha).arma.nome, 'Espada longa');
+  assert.equal(calcular(ficha).acerto, 8);
+});
+
+test('arma ativa soma dados adicionais no acerto, resistência e crítico', () => {
+  const ficha = normalizar({ ...fichas, inventario: { itens: [espada, arco], armaAtiva: espada.id } });
+  assert.equal(calcular(ficha).acerto, 9);
+  assert.equal(calcular(ficha).dadoDano, '1d8');
+  assert.equal(chaveArma(ficha), 'item:' + espada.id);
+  const acerto = atacar(ficha, 0.5, { 'de fogo': 'resistente' });
+  assert.equal(acerto.totalAtaques, 2);
+  assert.equal(acerto.linhas[0].valor, 13);
+  assert.match(acerto.linhas[0].detalhe, /Espada da Brasa.*de fogo/);
+  assert.equal(atacar(ficha, 0.99).linhas[0].valor, 35);
+  assert.equal(atacar(ficha, 0).linhas[0].valor, 0);
+});
+
+test('troca de arma conserva objeto e bônus próprios e aceita voltar à arma da ficha', () => {
+  const ficha = normalizar({ ...fichas, inventario: { itens: [espada, arco], armaAtiva: arco.id } });
+  assert.equal(calcular(ficha).arma.nome, arco.nome);
+  assert.equal(calcular(ficha).dadoDano, '2d6');
+  assert.equal(calcular(ficha).atributoArma, 'des');
+  assert.equal(calcular(ficha).acerto, 9);
+  const semArco = normalizar({ ...ficha, inventario: mudarEquipamento(ficha.inventario, arco, false) });
+  assert.equal(chaveArma(semArco), 'item:' + espada.id);
+  const original = normalizar({ ...semArco, inventario: { ...semArco.inventario, armaAtiva: '' } });
+  assert.equal(calcular(original).acerto, 8);
+});
+
+test('quantidade, moedas e equipamento são normalizados sem duplicar itens', () => {
+  const escudo = { ...arco, categoria: 'escudo' };
+  const dados = normalizarInventario({
+    itens: [espada, espada, escudo, { ...espada, equipado: true, id: 'ab7a61aa-45cf-46b0-a803-ed0cc4b9fd0c', quantidade: 0 }],
+    moedas: { pc: 5, pp: 2, pe: 1, po: 10, pl: 1 },
+  }, armas);
+  assert.equal(dados.itens.length, 3);
+  assert.equal(dados.itens[0].descricao, espada.descricao);
+  assert.equal(dados.itens[1].arma, undefined);
+  assert.equal(dados.itens[2].equipado, false);
+  assert.equal(totalEmOuro(dados.moedas), 20.75);
+  assert.deepEqual(normalizarInventario(dados, armas), dados);
+});

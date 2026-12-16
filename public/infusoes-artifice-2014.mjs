@@ -1,4 +1,5 @@
 import { tiposBuff } from './dano-buffs.mjs';
+import { itemEmpunhado } from './inventario.mjs';
 
 const definicao=(nome,alvos,dados={})=>({nome,alvos,nivel:2,...dados});
 export const elementosInfusao=tiposBuff.filter(t=>!['contundente','cortante','perfurante'].includes(t));
@@ -112,7 +113,7 @@ export function infusoesEquipadas(ficha,artifice,efeitos){
     if(item.alvo==='armadura') return ficha.usaArmadura;
     if(item.alvo==='escudo') return ficha.usaEscudo;
     if(item.alvo==='armaArcana') return Boolean(efeitos?.armaduraArcana);
-    if(item.alvo==='arma'&&ficha.bonusArma) return false;
+    if(item.alvo==='arma'&&(ficha.bonusArma||itemEmpunhado(ficha))) return false;
     return true;
   }).map(item=>[item.id,{...infusoesArtifice[item.id],...item,bonus:infusoesArtifice[item.id].aprimora?artifice.nivel>=10?2:1:
     infusoesArtifice[item.id].bonus||0}]));

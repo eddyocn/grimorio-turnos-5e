@@ -10,6 +10,7 @@ Aplicação web em português para jogadores de **Dungeons & Dragons 5ª ediçã
 | --- | --- |
 | **Personagens** | Crie várias fichas e alterne entre elas pela tela inicial. |
 | **Ficha** | Defina classe, subclasse, níveis de multiclasse, atributos e equipamento básico. Escolha os livros da campanha. Veja os modificadores, a proficiência, as habilidades desbloqueadas e os espaços de magia por círculo. |
+| **Inventário** | Cadastre itens por personagem com descrição e quantidade. Busque por texto ou categoria, equipe itens e acompanhe a carteira em cinco moedas. Configure armas com modelo, atributos, bônus e dano adicional, use-as no Simulador e confira os itens equipados na Ficha. |
 | **Grimório** | Alterne entre **Magias da ficha** e **Catálogo completo**. Combine busca por nome com filtros por livro, classe, subclasse e círculo. Consulte as fontes e os acessos de classe, inclusive os que dependem de uma subclasse ou opção de classe. |
 | **Simulador** | Controle ação, ação bônus, reação, movimento e recursos de classe durante o turno. Role ataques, magias e habilidades implementadas e acompanhe dano, concentração, condições, efeitos ativos e ataques de companheiros e criaturas invocadas. |
 | **Diário** | Crie capítulos com título, data e texto. Cada personagem tem seu próprio diário. |
@@ -49,7 +50,15 @@ Em uma cópia local, fichas e diários ficam no armazenamento do navegador. Use 
 
 O projeto segue as regras de **2014** e as opções oficiais dessa edição presentes nos catálogos, incluindo conteúdo selecionado de *Xanathar’s Guide to Everything*, *Tasha’s Cauldron of Everything* e outros suplementos. A cobertura do catálogo varia por livro. A ficha e o Compêndio registram habilidades de referência. No simulador, há automações para efeitos que influenciam o combate, como Fúria, Ataque Furtivo, Surto de Ação, Metamagia, Velocidade e Imobilizar Pessoa.
 
-A disponibilidade de uma magia ou habilidade no catálogo indica que ela pode ser consultada. A resolução automática depende de uma implementação de combate para aquele efeito. Cenários que exigem posicionamento, decisão do mestre, estados detalhados de vários inimigos ou interações pouco comuns podem precisar de resolução manual. O equipamento cobre armas da lista, bônus mágicos e parâmetros de defesa. Um editor de itens mágicos com efeitos arbitrários faz parte das ideias para evolução.
+A disponibilidade de uma magia ou habilidade no catálogo indica que ela pode ser consultada. A resolução automática depende de uma implementação de combate para aquele efeito. Cenários que exigem posicionamento, decisão do mestre, estados detalhados de vários inimigos ou interações pouco comuns podem precisar de resolução manual.
+
+## Usar o Inventário
+
+Em **Inventário → Novo item**, escolha uma categoria e informe nome, quantidade e descrição. Use os controles da mochila para encontrar, editar, equipar ou consumir itens. As moedas são salvas por personagem. O total em ouro serve de referência e mantém as quantidades originais de cada moeda. [Equipamento e moedas nas regras de 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/equipment#Coinage)
+
+Para uma arma, escolha o modelo que fornece as propriedades básicas e ajuste os dados de dano, o atributo, o bônus e os danos adicionais conforme o seu item. Marque **Equipar item** e escolha qual arma usar em **Arma nas rolagens**, na aba **Simulador**. Você também pode ativar a arma pela mochila. O simulador separa os tipos de dano para aplicar as defesas do alvo. A Ficha mostra um resumo do equipamento e a arma ativa.
+
+Armaduras, escudos e acessórios podem ser equipados para aparecer no resumo. A classe de armadura continua sendo configurada na Ficha. Descrições são anotações. Cargas, sintonização, condições especiais de itens e efeitos de consumíveis são resolvidos na mesa nesta versão.
 
 ## Guia do código
 
@@ -57,6 +66,7 @@ A disponibilidade de uma magia ou habilidade no catálogo indica que ela pode se
 | --- | --- |
 | [`public/mesa.html`](public/mesa.html), [`mesa.css`](public/mesa.css), [`mesa.mjs`](public/mesa.mjs) | Estrutura das telas, visual e eventos da aplicação. |
 | [`public/regras.mjs`](public/regras.mjs) | Normalização das fichas, valores derivados, recursos, rolagens e estado de turnos. |
+| [`public/inventario.mjs`](public/inventario.mjs), [`inventario-ui.mjs`](public/inventario-ui.mjs) | Dados de inventário, moedas, equipamentos, perfis de armas e controles da aba. |
 | [`public/catalogo-magias-2014.mjs`](public/catalogo-magias-2014.mjs), [`acessos-magias-2014.mjs`](public/acessos-magias-2014.mjs) | Fontes, filtros e acessos de classe e subclasse das magias. |
 | [`public/dano-magias.mjs`](public/dano-magias.mjs), [`dano-buffs.mjs`](public/dano-buffs.mjs), [`condicoes-combate-2014.mjs`](public/condicoes-combate-2014.mjs) | Perfis de dano, bônus e condições de combate. |
 | [`public/classes-2014.mjs`](public/classes-2014.mjs), [`subclasses-2014.mjs`](public/subclasses-2014.mjs), [`habilidades-subclasses.mjs`](public/habilidades-subclasses.mjs) | Catálogos das classes, subclasses e suas habilidades. |

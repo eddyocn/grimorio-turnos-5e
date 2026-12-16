@@ -261,6 +261,65 @@ dialog::backdrop { background: #0c0910cc; }
 .diary-dialog textarea { resize: vertical; min-height: 160px; font-weight: 400; line-height: 1.6; }
 .diary-dialog footer { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .diary-dialog .form-error { margin-top: 0; }
+.inventory-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.inventory-heading > .icon { color: var(--gold); }
+#salvamento-inventario:empty, #aviso-inventario:empty, #inventario-vazio:empty { display: none; }
+#salvamento-inventario, #aviso-inventario { margin-block: 8px; }
+.inventory-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(270px, 1fr); gap: 16px; align-items: start; }
+.inventory-grid > .panel, .inventory-sidebar > .panel { margin-top: 0; min-width: 0; }
+.inventory-sidebar { display: grid; gap: 16px; }
+.inventory-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block: 14px; }
+.inventory-filters .search { flex: 1 1 230px; min-width: 0; }
+.inventory-filters .check-row { min-height: 42px; margin: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.inventory-items { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.inventory-item { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--field); padding: 12px; }
+.inventory-item[data-equipped] { border-color: #715138; }
+.inventory-item-head { display: flex; gap: 10px; align-items: flex-start; }
+.inventory-item-info { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.inventory-item-info h4 { margin: 0; font: 600 1.25rem/1.2 var(--serif); }
+.inventory-item-info p, .inventory-description { color: var(--muted); margin-top: 4px; }
+.inventory-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.inventory-item details { margin-top: 8px; }
+.inventory-item summary { cursor: pointer; color: var(--gold-bright); }
+.inventory-item-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.inventory-item-actions .button, .inventory-extra .button { min-height: 36px; padding: .38rem .62rem; }
+.inventory-item-actions .stock { min-width: 2ch; padding-inline: 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.inventory-item-actions .edit-item { margin-left: auto; }
+.inventory-state { color: var(--mint); }
+.inventory-empty { color: var(--muted); text-align: center; padding: 28px 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.equipment-list { margin: 10px 0 0; display: grid; gap: 8px; }
+.equipment-list > div { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--field); }
+.equipment-list dt { color: var(--gold-bright); }
+.equipment-list dd { margin: 0; overflow-wrap: anywhere; }
+.equipment-list small { display: block; color: var(--muted); }
+.coin-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.coin-fields input { text-align: center; padding-inline: 5px; font-variant-numeric: tabular-nums; }
+.coin-total { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.coin-total span { font-size: .88rem; color: var(--muted); }
+.coin-total strong { display: block; color: var(--gold-bright); font-size: 1.2rem; }
+.turn-weapon { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 6px 10px; }
+.turn-weapon .ability-icon { margin-bottom: 4px; }
+.turn-weapon p { grid-column: 2; overflow-wrap: anywhere; }
+.inventory-dialog { width: min(710px, calc(100% - 24px)); }
+.inventory-dialog form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 86dvh; }
+.inventory-editor-body { display: grid; align-content: start; gap: 12px; padding: 14px 20px; overflow: auto; }
+.inventory-editor-body textarea { resize: vertical; font-weight: normal; }
+.inventory-editor-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr); gap: 10px; }
+.inventory-fieldset { display: grid; min-width: 0; gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.inventory-fieldset legend { color: var(--gold-bright); padding: 0 6px; }
+.inventory-weapon-fields, .inventory-extra { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(105px, 100%), 1fr)); gap: 8px; align-items: end; }
+.inventory-extra-fields { display: grid; gap: 9px; }
+.inventory-extra { min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.inventory-dialog .dialog-actions { flex-wrap: wrap; }
+.inventory-dialog-actions .delete-item { margin-right: auto; color: var(--red); }
+@media (max-width: 780px) {
+  .inventory-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .inventory-editor-body { padding-inline: 12px; }
+  .inventory-filters .search { flex-basis: 100%; }
+}
 @media (max-width: 640px) {
   .diary-grid { grid-template-columns: minmax(0, 1fr); }
   .diary-list { max-height: 245px; overflow-y: auto; }
@@ -277,10 +336,10 @@ dialog::backdrop { background: #0c0910cc; }
   .ability-stats { gap: 4px; }
   .save-state { font-size: .76rem; }
 }
-@media (max-width: 860px) {
+@media (max-width: 1080px) {
   .top-inner { min-height: 0; grid-template-columns: minmax(0,1fr) auto; gap: 7px; padding-top: 9px; }
   .top-meta { order: 1; }
-  .nav { order: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding: 4px 0 9px; }
+  .nav { order: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); padding: 4px 0 9px; }
 }
 @media (max-width: 790px) {
   .character-content { margin-top: 20px; }
@@ -320,9 +379,12 @@ dialog::backdrop { background: #0c0910cc; }
 @media (max-width: 700px) {
   .nav a { flex-direction: column; gap: 4px; padding-inline: 4px; }
 }
-@media (max-width: 450px) {
-  .nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width: 540px) {
+  .nav { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .nav a { flex-direction: row; gap: 5px; font-size: .8rem; }
+}
+@media (max-width: 380px) {
+  .nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

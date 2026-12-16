@@ -1,5 +1,6 @@
 import { estilos, juramentos, progressaoPaladino, truquesClerigo } from './paladino-2014.mjs';
 import { normalizarDiario } from './diario.mjs';
+import { armaAlternativa, baseArma, bonusArmaFicha, chaveArma, itemEmpunhado, normalizarInventario, perfilArma } from './inventario.mjs';
 import { magiasSrd2014 } from './compendio-srd.mjs';
 import { aliasMagias2024, classesSrd2014 } from './classes-2014.mjs';
 import { classeArtifice, nomesMagiasArtifice, referenciasMagiasArtifice } from './artifice-2014.mjs';
@@ -257,6 +258,8 @@ export function validarMulticlasse(composicao, valores) {
 export function normalizar(dados = {}) {
   const classe = Object.hasOwn(classes, dados.classe) ? dados.classe : demo.classe;
   const arma = Object.hasOwn(armas, dados.arma) ? dados.arma : demo.arma;
+  const inventario = normalizarInventario(dados.inventario, armas);
+  const armaAtual = chaveArma({ arma, inventario });
   const entradaSubclasse = dados.subclasse ?? (classe === 'paladino' ? dados.juramento : '');
   const subclasse = Object.hasOwn(classes[classe].subclasses, entradaSubclasse) ? entradaSubclasse : '';
   const nivel = inteiro(dados.nivel, 1, 20, demo.nivel);
@@ -425,7 +428,7 @@ export function normalizar(dados = {}) {
   if (concentracao && !idsAtivos.has(concentracao)) efeitos.push({ id: concentracao, rodadas: null });
   return {
     edicao: 2014, nome: String(dados.nome ?? demo.nome).trim().slice(0, 50) || demo.nome, classe, arma,
-    nivel, multiclasse, diario: normalizarDiario(dados.diario), livrosFicha: normalizarLivrosFicha(dados.livrosFicha),
+    nivel, multiclasse, diario: normalizarDiario(dados.diario), livrosFicha: normalizarLivrosFicha(dados.livrosFicha), inventario,
     bonusArma: inteiro(dados.bonusArma, 0, 3, 0),
     ...Object.fromEntries(atributos.map(([id]) => [id, inteiro(dados[id], 1, 30, demo[id])])),
     ca: inteiro(dados.ca, 1, 40, demo.ca), pvMax, pv, calcularPVDraconico, pvExtraDraconico,
@@ -486,7 +489,7 @@ export function normalizar(dados = {}) {
       concentracao, efeitos,
       letargia:inteiro(recursos.letargia,0,2,0),
       alvoPessoal: Boolean(concentracao && recursos.alvoPessoal === true),
-      armaSagrada: !migrando && estadoMarcial.efeitos.armaSagrada?.alvo === arma && paladino?.subclasse === 'devocao' ? arma : ''
+      armaSagrada: !migrando && estadoMarcial.efeitos.armaSagrada?.alvo === armaAtual && paladino?.subclasse === 'devocao' ? armaAtual : ''
     },
     magias: normalizarMagias(dados.magias ?? demo.magias),
     gastos: Array.isArray(dados.gastos) ? dados.gastos.slice(0, 9).map(v => inteiro(v, 0, 4, 0)) : [],
@@ -599,23 +602,26 @@ export function calcular(ficha) {
   const temArmaduraArcana=!ficha.usaArmadura&&efeitosMagicos.some(e=>e.id==='srd14-mage-armor'&&e.usoPessoal===true);
   const temEscudoArcano=efeitosMagicos.some(e=>e.id==='escudo'&&e.usoPessoal===true);
   const reagentesMax = porClasse.artifice?.reagentesMax || 0;
-  const armaBase = armas[ficha.arma];
+  const armaBase = perfilArma(ficha, armas);
+  const chave = chaveArma(ficha);
+  const bonusEquipamento = bonusArmaFicha(ficha);
   let arma = armaBase.desarmado && estilosAtivos.has('desarmadoEstilo') ?
     {...armaBase,dado:ficha.usaEscudo?6:8} : armaBase;
   const m = porClasse.monge;
   const armaMarcialMonge = m && !ficha.usaArmadura && !ficha.usaEscudo && armaDeMonge(arma,ficha);
   if(armaMarcialMonge && (arma.dados||1)===1 && dadoMarcial2014(m.nivel)>arma.dado)
     arma={...arma,dado:dadoMarcial2014(m.nivel)};
-  const atributoOriginal = (arma.finesse || armaMarcialMonge) && mods.des > mods.for ? 'des' : arma.atributo ?? 'for';
+  const atributoOriginal = arma.atributoFixo ||
+    ((arma.finesse || armaMarcialMonge) && mods.des > mods.for ? 'des' : arma.atributo ?? 'for');
   const hexHabilitado=porClasse.bruxo?.subclasseId==='a-lamina-maldita';
   const armaHexEscolhida=hexHabilitado&&!arma.desarmado&&ficha.escolhasDBA.armaHex===(arma.base||ficha.arma)&&
     (!arma.duasMaos||ficha.escolhasDBA.pactoLaminaDBA&&porClasse.bruxo.nivel>=3);
   const smith=porClasse.artifice?.subclasseId==='battle-smith';
   const armaPactuada=porClasse.bruxo?.pacto==='lamina'&&!arma.desarmado&&ficha.escolhasCombate.armaPacto===(arma.base||ficha.arma)&&
-    (!arma.distancia||porClasse.bruxo.invocacoes.includes('armaPacto')||ficha.bonusArma>0||ficha.escolhasDBA.armaMagica);
+    (!arma.distancia||porClasse.bruxo.invocacoes.includes('armaPacto')||bonusEquipamento>0||arma.magicaInventario||ficha.escolhasDBA.armaMagica);
   const hex=armaHexEscolhida||hexHabilitado&&armaPactuada;
   const infusaoArma=itensInfundidos.find(i=>i.alvo==='arma');
-  const magica=Boolean(infusaoArma||armaPactuada||ficha.bonusArma||ficha.escolhasDBA.armaMagica||ficha.escolhasDBA.pactoLaminaDBA&&hex&&porClasse.bruxo.nivel>=3);
+  const magica=Boolean(infusaoArma||armaPactuada||bonusEquipamento||arma.magicaInventario||ficha.escolhasDBA.armaMagica||ficha.escolhasDBA.pactoLaminaDBA&&hex&&porClasse.bruxo.nivel>=3);
   const atributoArma=hex&&mods.car>=mods[atributoOriginal]&&!(smith&&magica&&mods.int>mods.car)?'car':
     smith&&magica&&!arma.desarmado&&mods.int>=mods[atributoOriginal]?'int':atributoOriginal;
   const categoria = armas[arma.base || ficha.arma].categoria;
@@ -628,8 +634,8 @@ export function calcular(ficha) {
     return armasTreinadas.includes(categoria) || armasTreinadas.includes(arma.marcial ? 'martial-weapons' : 'simple-weapons');
   }) ? prof : 0;
   const duelo = estilosAtivos.has('duelo') && !arma.desarmado && !arma.distancia && !arma.duasMaos && ficha.usaArmaSozinha;
-  const bonusDaArma = arma.desarmado ? 0 : Math.max(ficha.bonusArma,infusaoArma?.bonus||0,Number(armaPactuada&&porClasse.bruxo.invocacoes.includes('armaPacto')),
-    Number(forja&&feitos?.bencaoForja?.alvo==='arma:'+ficha.arma));
+  const bonusDaArma = arma.desarmado ? 0 : Math.max(bonusEquipamento,infusaoArma?.bonus||0,Number(armaPactuada&&porClasse.bruxo.invocacoes.includes('armaPacto')),
+    Number(forja&&feitos?.bencaoForja?.alvo==='arma:'+chave));
   const bonusDano = mods[atributoArma] + bonusDaArma + (duelo ? 2 : 0) + Number(Boolean(arma.desarmado && !arma.dado));
   const ataques = Math.max(armaPactuada&&porClasse.bruxo.invocacoes.includes('sedeLamina')?2:1,porClasse.mago?.subclasseId==='bladesinging'&&porClasse.mago.nivel>=6||b?.nivel>=6&&colegiosAtaqueExtra.includes(b.subclasseId)||porClasse.artifice?.nivel>=5&&
     ['armorer','battle-smith'].includes(porClasse.artifice.subclasseId)?2:1,...classesAtivas.map(item => (extra[item.id] || []).reduce((total, [nivel, quantidade]) =>
@@ -688,7 +694,7 @@ export function calcular(ficha) {
       (c?.subclasseId==='twilight-domain'&&c.nivel>=17&&feitos?.santuarioCrepusculo?2:0) +
       Number(estilosAtivos.has('defesa') && ficha.usaArmadura) + (velocidadePessoal(recursos) ? 2 : 0) +
       Number(recursos.furiaRodadas>0 && recursos.subclasses?.efeitos.surtoSelvagem?.dado===6) +
-      (recursos.subclasses?.efeitos.apararKensei?.alvo===ficha.arma?2:0) +
+      (recursos.subclasses?.efeitos.apararKensei?.alvo===chave?2:0) +
       (recursos.subclasses?.efeitos.despertarAstral?2:0) +
       (recursos.subclasses?.efeitos.coberturaEnxame?2:0) +
       (recursos.subclasses?.efeitos.cancaoLamina&&!ficha.usaEscudo&&!ficha.armaduraMedia&&!ficha.armaduraPesada?Math.max(1,mods.int):0) +
@@ -698,7 +704,7 @@ export function calcular(ficha) {
       (recursos.concentracao === 'escudoFe' && recursos.alvoPessoal ? 2 : 0)+5*Number(temEscudoArcano)+Number(Boolean(feitos?.elixirResiliencia))),
     juramento, estilo, estilosAtivos, canalMax, canalClerigo, imposicaoMax, sentidoMax,
     reagentesMax, reagentes: Math.max(0, reagentesMax - (recursos.reagentes || 0)),
-    armaSagrada: juramento === juramentos.devocao && recursos.armaSagrada === ficha.arma,
+    armaSagrada: juramento === juramentos.devocao && (recursos.subclasses?.efeitos.armaSagrada?.alvo || recursos.armaSagrada) === chave,
     podeArmaSagrada: juramento === juramentos.devocao,
     nimbus: juramento === juramentos.devocao && nivelPaladino >= 20,
     bonusSagrada: Math.max(1, mods.car),
@@ -970,7 +976,7 @@ export function efeitosDoTurno(ficha, turno) {
       for(const id of focosDeClasse) delete subclasses.efeitos[id];
     }
     if (uso.armaConvocada) armaConvocada = uso.armaConvocada;
-    if (uso.ativouSagrada) alterarEfeitoMarcial(subclasses.efeitos,efeitoMarcial('armaSagrada',armaConvocada || ficha.arma));
+    if (uso.ativouSagrada) alterarEfeitoMarcial(subclasses.efeitos,efeitoMarcial('armaSagrada',armaConvocada || chaveArma(ficha)));
     if (uso.acao === 'nimbus') alterarEfeitoMarcial(subclasses.efeitos,efeitoMarcial('nimbus'));
     for (const efeito of uso.efeitosDeClasse || []) alterarEfeitoMarcial(subclasses.efeitos,efeito);
     if (uso.magiaNivel!==undefined) {
@@ -1092,7 +1098,7 @@ export function efeitosDoTurno(ficha, turno) {
     if (subclasses.efeitos.veuPsi && registrosMarciais(turno).some(l=>l.dano&&l.valor>0 || l.resistenciaProvocada))
       delete subclasses.efeitos.veuPsi;
   }
-  const empunhada = armaConvocada || ficha.arma;
+  const empunhada = armaConvocada || chaveArma(ficha);
   const armaSagrada = subclasses.efeitos.armaSagrada?.alvo === empunhada ? empunhada : '';
   return { concentracao, alvoPessoal, efeitos, letargia, furiaRodadas, subclasses, armaSagrada,armaConvocada };
 }
@@ -1137,7 +1143,7 @@ function exigirAcao(ficha, turno, acao) {
 
 const idsDeAcaoQueAtacam = new Set(['arma','arma-sombria','sub:soproMonge','sub:cederPrimal','sub:truqueLamina']);
 const idTelecinese = magias.find(m=>m.original==='Telekinesis')?.id;
-const arcoDaFicha = ficha => ['arcoCurto','arcoLongo'].includes(ficha.arma);
+const arcoDaFicha = ficha => ['arcoCurto','arcoLongo'].includes(baseArma(ficha));
 const usarVantagem = modo => modo === 'desvantagem' ? 'normal' : 'vantagem';
 const usaDesvantagem = modo => modo === 'vantagem' ? 'normal' : 'desvantagem';
 const d = (lados,rng) => 1+Math.floor(rng()*lados);
@@ -1356,8 +1362,8 @@ function ataqueDeHabilidade(ficha,turno,opcoes,rng) {
   },rng);
 }
 
-const armarParaPrevia = (ficha,recursos) => ({...ficha,recursos,
-  ...(recursos.armaConvocada && recursos.armaConvocada!==ficha.arma ? {arma:recursos.armaConvocada,bonusArma:0} : {})});
+const armarParaPrevia = (ficha,recursos) =>
+  ({ ...(recursos.armaConvocada ? armaAlternativa(ficha, recursos.armaConvocada) : ficha), recursos });
 
 function ataqueDoAliado(opcoes,ladosSuperioridade,rng) {
   const aliado = nomeAlvo(opcoes.nomeAliado);
@@ -1799,7 +1805,7 @@ function executarPoderDeSubclasse(ficha,economia,opcoes,rng) {
     }
     const outraArma = id==='segundaArma'?opcoes.armaSecundaria:'';
     if (id==='segundaArma' && !armas[outraArma]?.leve) throw Error('Escolha a outra arma corpo a corpo leve.');
-    const atacante = outraArma ? {...ficha,arma:outraArma,bonusArma:0} : ficha;
+    const atacante = outraArma ? { ...armaAlternativa(ficha, outraArma), bonusArma: 0 } : ficha;
     if (id==='ataqueTotem' && !ataquesDoTurno(turno).some(l=>l.corpoACorpo&&alvoIgual(l.alvo,nome)))
       throw Error('Ataque o mesmo alvo da investida.');
     uso.linhas = [ataqueDeHabilidade(atacante,turno,{...opcoes,ca:inteiro(opcoes.ca,1,40,16),nomeAlvo:nome,
@@ -2137,7 +2143,7 @@ function conjurarDBA(ficha,regras,poder,nome,nivel,opcoes,uso,alvos,desejo,rng){
     throw Error('A Forma Selvagem impede conjurar magias antes do 18º nível de druida.');
   const pessoal=Boolean(opcoes.incluiEu||!opcoes.alvoHabilidade||alvoIgual(opcoes.alvoHabilidade,ficha.nome)||magia.alcance==='Pessoal');
   const rodadas=duracaoDaConjuracao(magia,nivel);
-  const buff=modeloBuff(magia)&&dadosBuff(magia,{circulo:nivel,pessoal,arma:ficha.arma,origem,cd:c.cd,alvo:opcoes.alvoHabilidade,
+  const buff=modeloBuff(magia)&&dadosBuff(magia,{circulo:nivel,pessoal,arma:chaveArma(ficha),origem,cd:c.cd,alvo:opcoes.alvoHabilidade,
     escolha:opcoes.escolhaBuff,atributo:opcoes.atributoMaldicao,tipo:opcoes.tipoBuff});
   const invocacao=modeloInvocacao(magia)&&criarInvocacao(magia,nivel,opcoes.invocacaoBruxo);
   const alvoPessoal=poder.pessoal||pessoal&&!poder.teste;
@@ -2348,7 +2354,7 @@ function conjurarPoderMF(ficha,regras,poder,nome,circulo,opcoes,uso,rng){
   const alvos=opcoes.alvosHabilidade?.length?opcoes.alvosHabilidade:opcoes.alvosMagia?.length?opcoes.alvosMagia:
     [{nome:opcoes.alvoHabilidade||opcoes.nomeAlvo,ca:opcoes.ca,mod:opcoes.modTruqueMF??opcoes.testeMod,defesa:opcoes.defesaHabilidade,modo:opcoes.modo}];
   const efeitos=uso.efeitosDeClasse||[];
-  const buff=modeloBuff(magia)&&dadosBuff(magia,{circulo:n,pessoal:true,arma:ficha.arma,origem,cd:conjurador.cd,
+  const buff=modeloBuff(magia)&&dadosBuff(magia,{circulo:n,pessoal:true,arma:chaveArma(ficha),origem,cd:conjurador.cd,
     alvo:opcoes.alvoHabilidade||opcoes.nomeAlvo});
   const conjuracao={...uso,magiaNivel:magia.nivel,circuloMF:n,escolaMF:magia.escola,magiaOriginalMF:magia.original,
     origemConjuracao:origem,efeitosDeClasse:efeitos,concentracao:magia.concentracao&&!uso.surtoMF?magia.id:'',
@@ -2398,7 +2404,7 @@ function conjurarPoderMP(ficha,regras,poder,nome,adicional,opcoes,uso,rng) {
       estado:teste.resistiu?'Resistiu':'Falhou na resistência',detalhe:teste.detalhe};
   });
   const eventos=eventosDeDano(magia);
-  const buff = modeloBuff(magia) && dadosBuff(magia,{circulo,pessoal:true,arma:ficha.arma,origem,cd});
+  const buff = modeloBuff(magia) && dadosBuff(magia,{circulo,pessoal:true,arma:chaveArma(ficha),origem,cd});
   return {...uso,magiaNivel:magia.nivel,linhas,magiaHostil:!!poder.teste,concentracao:magia.concentracao&&!semConcentracao?magia.id:'',
     alvoPessoal:magia.alcance==='Pessoal'||['Stoneskin','Fly','Gaseous Form'].includes(nome),
     ...(rodadas===undefined?{}:{efeitoAtivo:{id:magia.id,rodadas,...(buff?{buff}:{}),...(invocacao?{invocacao}:{}),
@@ -2973,7 +2979,7 @@ export function buffsDaFicha(ficha, turno) {
     const magia = magias.find(item => item.id === efeito.id);
     const modelo = modeloDoEfeito(magia, efeito.personalizado);
     if (!modelo) return [];
-    const buff = efeito.buff || dadosBuff(magia, { arma:ficha.arma, origem:ficha.classe,
+    const buff = efeito.buff || dadosBuff(magia, { arma:chaveArma(ficha), origem:ficha.classe,
       pessoal:!modelo.alvoPessoal || ficha.recursos.alvoPessoal }, efeito.personalizado);
     return [{ ...efeito, magia, modelo, buff, original:nomeOriginal(magia) }];
   });
@@ -3141,10 +3147,10 @@ export function aplicarTurno(ficha, turno, rng = Math.random) {
   const itensInfundidos={...fichaInfusoes,itens:fichaInfusoes.itens.filter(i=>!registrosMarciais(turno).some(u=>u.encerrouInfusao===i.id))};
   const recuperaUmPacto=registrosMarciais(turno).some(u=>u.recuperaUmPacto);
   delete recursos.subclasses.usos.infusoesAlma;
-  return normalizar({ ...ficha, recursos, gastos, escolhasDBA:{...ficha.escolhasDBA,infusoes,itensInfundidos},pactoGasto:recuperarPacto?0:Math.max(0,ficha.pactoGasto+pacto-Number(recuperaUmPacto)),
+  return normalizar({ ...(recursos.armaConvocada ? armaAlternativa(ficha, recursos.armaConvocada) : ficha),
+    recursos, gastos, escolhasDBA:{...ficha.escolhasDBA,infusoes,itensInfundidos},pactoGasto:recuperarPacto?0:Math.max(0,ficha.pactoGasto+pacto-Number(recuperaUmPacto)),
     exaustao:ficha.exaustao+Number(!!antesFuria && !recursos.furiaRodadas && !!frenesi)+
       registrosMarciais(turno).reduce((total,uso)=>total+(uso.exaustaoMF||0),0),
-    arma:recursos.armaConvocada || ficha.arma,bonusArma:recursos.armaConvocada && recursos.armaConvocada!==ficha.arma ? 0 : ficha.bonusArma,
     pvTemp:!recursos.furiaRodadas&&tempEspinhos&&vida.temp<=tempEspinhos.dado?0:vida.temp,pv:vida.pv,
     falhasMorte:vida.falhas,sucessosMorte:vida.sucessos });
 }
@@ -3345,14 +3351,15 @@ function registrarMagia(ficha, regras, magia, opcoes, rng) {
   }
   const pessoal = magia.alcance === 'Pessoal' || opcoes.alvo !== 'aliado';
   const buff = modelo && dadosBuff(magia, {
-    circulo, pessoal:!modelo.alvoPessoal || pessoal, arma:ficha.arma, origem,
+    circulo, pessoal:!modelo.alvoPessoal || pessoal, arma:chaveArma(ficha), origem,
     alvo:opcoes.alvoBuff || opcoes.alvosMagia?.[0]?.nome, tipo:opcoes.tipoBuff, escolha:opcoes.escolhaBuff, atributo:opcoes.atributoMaldicao,
     estado:magia.original === 'Absorb Elements' ? 'espera' : '',
     cd:regras.porClasse[origem]?.cd, municao:12 + 2 * Math.max(0, circulo - 3)
   });
   if(buff?.escolha==='Desvantagem em testes e resistências de atributo'&&!buff.atributo) throw Error('Escolha o atributo amaldiçoado.');
   if (modelo?.gatilho.startsWith('marca') && !buff.alvo) throw Error('Informe o nome do alvo marcado.');
-  if (modelo?.armaComum && pessoal && ficha.bonusArma > 0) throw Error('Essa magia exige uma arma não mágica.');
+  if (modelo?.armaComum && pessoal && (bonusArmaFicha(ficha) > 0 || itemEmpunhado(ficha)?.arma.magica))
+    throw Error('Essa magia exige uma arma não mágica.');
   return {
     gasto: magia.nivel ? Number(custo) || 0 : 0,
     gastoPacto: magia.nivel && custo.startsWith('pacto:') ? Number(custo.slice(6)) : 0,
@@ -4198,7 +4205,7 @@ export function opcoesMarciaisDeAtaque(ficha,turno,acao = 'arma') {
   return {
     mp:opcoesAtaqueMP(ficha,r,efeitos,recursos),
     armaEspecial,arremessoBr:bar?.subclasseId==='caminho-do-gigante' &&
-      (r.arma.arremesso || efeitos.armaElemental?.alvo===ficha.arma) || efeitos.surtoSelvagem?.dado===4 || armaEspecial==='laminaPsi',
+      (r.arma.arremesso || efeitos.armaElemental?.alvo===chaveArma(ficha)) || efeitos.surtoSelvagem?.dado===4 || armaEspecial==='laminaPsi',
     furtivoSolo:ladino?.subclasseId==='espadachim',
     assassinar:ladino?.subclasseId==='assassino',golpeMortal:ladino?.subclasseId==='assassino' && ladino.nivel>=17,
     descuidado:bar?.nivel>=2,duelista:recursos.mestreDuelista?.saldo>0,
@@ -4413,9 +4420,9 @@ export function rolarProximoAtaque(ficha, turno, opcoes = {}, rng = Math.random)
   }
   const especialId = usaEspecial ? (acao.garrasPendente?'garras':config.armaEspecial) : '';
   const cutelo = !sombria && !usaEspecial && !regras.arma.desarmado && estado.furiaRodadas &&
-    bar?.subclasseId==='caminho-do-gigante' && efeitosMarc.armaElemental?.alvo===ficha.arma;
+    bar?.subclasseId==='caminho-do-gigante' && efeitosMarc.armaElemental?.alvo===chaveArma(ficha);
   const armaSelvagem = !sombria && !usaEspecial && !regras.arma.desarmado && estado.furiaRodadas &&
-    efeitosMarc.surtoSelvagem?.dado===4 && efeitosMarc.surtoSelvagem?.alvo===ficha.arma;
+    efeitosMarc.surtoSelvagem?.dado===4 && efeitosMarc.surtoSelvagem?.alvo===chaveArma(ficha);
   if (config.arremesso && !regras.arma.arremesso && !cutelo && !armaSelvagem) throw Error('Esta arma não pode ser arremessada.');
   const infoDisparo = disparosArcanos[config.disparo];
   const permiteDisparo = !sombria && arcoDaFicha(ficha) && !config.foraDeAtacar && idsDeAcaoQueAtacam.has(acao.acao);
@@ -4454,7 +4461,10 @@ export function rolarProximoAtaque(ficha, turno, opcoes = {}, rng = Math.random)
   const armaMP=!usaEspecial&&!propulsao?prepararArmaMP(ficha,regras,efeitosMarc,config,sombria):null;
   if(armaMP) regras=armaMP.regras;
   const elemento = cutelo ? Object.keys(elementosGigante)[efeitosMarc.armaElemental.dado-1] : '';
-  const ataque = { arma:!armaMP?.solar, armaId:sombria ? 'arma-sombria' : especialId || (armaMP?.desarmado?'desarmado':ficha.arma),
+  const ataque = { arma:!armaMP?.solar,
+    armaId: sombria ? 'arma-sombria' : especialId || (armaMP?.desarmado ? 'desarmado' : chaveArma(ficha)),
+    armaBase: regras.arma.base || ficha.arma,
+    armaMagica: Boolean(regras.arma.magicaInventario || bonusArmaFicha(ficha)),
     corpo:!regras.arma.distancia && !config.arremesso,
     municao:Boolean(regras.arma.distancia), modFor:config.modFor, alvoGrande:config.alvoGrande,
     perto:config.perto, alvo:nomeAlvo(config.nomeAlvo), tipo:elemento || (armaSelvagem?'de força':regras.arma.tipo), zephyr:config.zephyr };
@@ -4513,7 +4523,7 @@ export function rolarProximoAtaque(ficha, turno, opcoes = {}, rng = Math.random)
   const varios = (quantidade, lados) => Array.from({ length: quantidade }, () => dado(lados));
   const soma = valores => valores.reduce((t, v) => t + v, 0);
   const fixo = bonusFixoDeArma(ativos);
-  const afiar = !sombria&&!armaMP&&!usaEspecial&&efeitosMarc.afiarKensei?.alvo===ficha.arma ? efeitosMarc.afiarKensei.dado:0;
+  const afiar = !sombria&&!armaMP&&!usaEspecial&&efeitosMarc.afiarKensei?.alvo===chaveArma(ficha) ? efeitosMarc.afiarKensei.dado:0;
   const bonus = regras.acerto + (!sombria && regras.podeArmaSagrada && estado.armaSagrada ? regras.bonusSagrada : 0) + fixo + troca + afiar;
   const flecha = tem('Lightning Arrow');
   const furia = estado.furiaRodadas && !ficha.armaduraPesada &&
@@ -4606,6 +4616,14 @@ export function rolarProximoAtaque(ficha, turno, opcoes = {}, rng = Math.random)
   const danoArma = ataque.corpo && regras.combateGrandes ? dados.map(valor => valor <= 2 ? dado(lados) : valor) : dados;
   const radiante = ataque.corpo && !regras.arma.desarmado && acerto && regras.ataqueRadiante ? varios(critico ? 2 : 1, 8) : [];
   const { extras, mudancas, notas } = danoDosBuffs(ativos, { ...ataque, acerto, critico }, rng);
+  if (acerto && !flecha) {
+    for (const adicional of regras.arma.adicionais || []) {
+      const rolados = varios(adicional.dados * (critico ? 2 : 1), adicional.dado);
+      const dados = ataque.corpo && regras.combateGrandes ?
+        rolados.map(valor => valor <= 2 ? dado(adicional.dado) : valor) : rolados;
+      extras.push({ nome: regras.arma.nome, tipo: adicional.tipo, dados, dado: adicional.dado, valor: soma(dados) + adicional.fixo });
+    }
+  }
   if(miraKi) notas.push('Mira Focada +'+miraKi*2);
   if(config.alvoNaoVisivelTasha&&!alvoForaDeVista) notas.push(regras.porClasse.patrulheiro?.nivel>=18?'Sentidos Selvagens':'Luta às Cegas');
   if(firme) notas.push('Mira Firme');
@@ -4827,7 +4845,8 @@ export function rolarProximoAtaque(ficha, turno, opcoes = {}, rng = Math.random)
   const nomeExtra = {horda:'Destruidor de Hordas',rajadaObscura:'Rajada do Perseguidor',golpeDistante:'Ataque Distante'};
   const nome = (acao.rapidoPendente ? 'Ataque adicional do Samurai' : acao.garrasPendente ? 'Garras · Ataque adicional' :
     acao.extraPendenteMP ? nomeExtra[acao.extraPendenteMP.tipo] :
-      (usaEspecial ? especial.nome : armaMP ? regras.arma.nome : config.nomeTruque || 'Ataque ' + (acao.linhas.length + 1))) +
+      (usaEspecial ? especial.nome : armaMP ? regras.arma.nome : config.nomeTruque ||
+        (regras.arma.adicionais ? regras.arma.nome : 'Ataque ' + (acao.linhas.length + 1)))) +
     (ataque.alvo ? ' · ' + ataque.alvo : '');
   const textoExtras = extras.map(extra => extra.nome + ' ' + sinal(extra.valor) + ' ' + extra.tipo +
     (extra.dados.length?' (' + extra.dados.length + 'd' + extra.dado + ' [' + extra.dados.join(', ') + '])':''));

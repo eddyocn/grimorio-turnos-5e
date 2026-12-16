@@ -4,6 +4,7 @@ import { temOpcional } from './opcionais-tasha-2014.mjs';
 import { marcaCombate } from './combate-subclasses-2014.mjs';
 import { alvoIgual, nomeAlvo } from './dano-buffs.mjs';
 import { ghiDanoCompartilhado } from './magias-companheiros-2014.mjs';
+import { bonusArmaFicha, chaveArma } from './inventario.mjs';
 
 const p = (nivel,nome,economia,efeito,extra={})=>({nivel,nome,economia,efeito,mp:true,...extra});
 const nota = (nivel,nome,efeito)=>p(nivel,nome,'',efeito);
@@ -329,7 +330,7 @@ export function avisoPoderMP(id,p,{regras,ficha,turno,acoes,ataques,efeitos,recu
   if (id==='medoDragao' && efeitos.aspectoDragao?.alvo!=='medo') return 'Escolha a aura de Presença Amedrontadora.';
   if (id==='contraExterminador' && !efeitos.presaExterminador) return 'Marque a presa primeiro.';
   if (id==='infundirAliadoDraco' && efeitos.dracoReagiu) return 'A reação do draco já foi usada.';
-  if (id==='afiarKensei' && (!ficha.escolhasMP.kensei.includes(regras.arma.base||ficha.arma) || ficha.bonusArma))
+  if (id==='afiarKensei' && (!ficha.escolhasMP.kensei.includes(regras.arma.base||ficha.arma) || bonusArmaFicha(ficha)))
     return 'Empunhe uma arma Kensei sem bônus mágico.';
   if (id==='tiroKensei' && (!ficha.escolhasMP.kensei.includes(regras.arma.base||ficha.arma) ||
       !(regras.arma.distancia||regras.arma.arremesso))) return 'Empunhe uma arma Kensei que possa atacar à distância.';
@@ -585,7 +586,7 @@ export function resolverPoderMP(ctx) {
     [encerrar('escudoSolarOff'),efeitoMP(id)],
     nota:efeitos.escudoSolar?'A luz do Escudo Solar foi apagada.':'O Escudo Solar está iluminando a área.'};
   if(id==='reflexoSolar') return {...uso,linhas:[linhaDano(alvo,'radiante',5+regras.mods.sab,opcoes.defesaHabilidade,'Retaliação de Escudo Solar')]};
-  if(id==='afiarKensei') return {...uso,efeitosDeClasse:[efeitoMP(id,ficha.arma,ki)]};
+  if(id==='afiarKensei') return {...uso,efeitosDeClasse:[efeitoMP(id,chaveArma(ficha),ki)]};
   if(id==='redirecionarBebado') {
     const tipo=opcoes.tipoDanoMP||'contundente';
     return {...uso,linhas:[linhaDano(alvo,tipo,nEntrada,opcoes.defesaHabilidade,'O ataque que errou você foi redirecionado.')]};
@@ -736,8 +737,8 @@ export function efeitosAtaqueMP(ctx) {
     return !t.passou;
   };
   if(atq.passoSombrio&&meuTurno&&ataque.corpo) efeitos.push(encerrar('passoSombrio'));
-  if(especial?.desarmado&&atacar&&ficha.escolhasMP.kensei.includes(ficha.arma)&&!ctx.armaEquipada.distancia) {
-    efeitos.push(efeitoMP('apararKensei',ficha.arma));
+  if(especial?.desarmado&&atacar&&ficha.escolhasMP.kensei.includes(ctx.armaEquipada.base || ficha.arma)&&!ctx.armaEquipada.distancia) {
+    efeitos.push(efeitoMP('apararKensei',chaveArma(ficha)));
     notas.push('Aparo Ágil · +2 CA até o próximo turno.');
   }
   if(acerto&&nivelM>=5&&ataque.corpo&&!especial?.solar&&ataque.alvo&&config.golpeAtordoanteMP&&ki(1)&&

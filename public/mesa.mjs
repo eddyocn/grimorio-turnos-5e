@@ -1,5 +1,7 @@
 import { avancarEfeitos, aplicarTurno, armas, atributos, estilosPatrulheiro, bloqueioConjuracao, buffsDaFicha, calcular, catalogoPersonagem, classes, classesDaFicha, configurarDanoDeBuff, custosMagia, demo, descansar, efeitosDoTurno, encerrarEfeito, estaPreparada, habilidadesTurno, limite, magias, magiasPorLivro, normalizar, opcoesGolpeDivino, podeConjurar, resumoDeMagia, rolarBonus, rolarGolpeDivino, rolarQueimadura, rolarTurno, saldoCanal, sinal, tipoDeConjuracao, validarMulticlasse } from './regras.mjs';
 import { dataDeSessaoValida } from './diario.mjs';
+import { normalizarInventario } from './inventario.mjs';
+import { montarInventario, textoDanoAdicional } from './inventario-ui.mjs';
 import { espacosParaPoderDivino, registrarMovimentoDoTurno, saldosEspacosMagia } from './regras.mjs';
 import { livrosDaMagia, magiaNosLivros, modificador } from './regras.mjs';
 import { listasOpcionaisDaMagia } from './regras.mjs';
@@ -36,6 +38,8 @@ import { curaMagiaCB, duracoesCB, golpeDivinoCB, ladosInspiracao, nomeConto, per
   perfilResistenciaCB, rotulosEfeitosCB, testesConto, truqueDeDruidaCB } from './clerigo-bardo-2014.mjs';
 
 const paths = {
+  bag: '<path d="M8 8V6a4 4 0 0 1 8 0v2M6 8h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM8 13h8v5H8z"/>',
+  coins: '<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v4c0 1.7 2.7 3 6 3M3 10v4c0 1.7 2.7 3 6 3"/><ellipse cx="15" cy="13" rx="6" ry="3"/><path d="M9 13v4c0 1.7 2.7 3 6 3s6-1.3 6-3v-4"/>',
   brand: '<path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m12 2 5 14H7l5-14Zm-9 5 4 9-4 1m18-10-4 9 4 1m-14-1 5 6 5-6"/>',
   dice: '<path d="m12 3 9 5v9l-9 5-9-5V8z"/><path d="M12 3 7 16h10L12 3ZM3 8l4 8 5 6 5-6 4-8"/>',
   user: '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
@@ -89,7 +93,7 @@ let mensagem = '';
 let limiteExibicao = 30;
 
 function status(txt, sucesso = true) {
-  for (const id of ['salvamento', 'salvamento-inicio', 'salvamento-diario']) $(id).innerHTML = (sucesso ? icone('check') : '') + escapar(txt);
+  for (const id of ['salvamento', 'salvamento-inicio', 'salvamento-diario', 'salvamento-inventario']) $(id).innerHTML = (sucesso ? icone('check') : '') + escapar(txt);
 }
 
 function salvarLocal() {
@@ -183,6 +187,21 @@ function salvar() {
   void enviarFicha(item);
 }
 
+const inventarioUI = montarInventario({
+  $, armas, atributos, tipos: tiposBuff, escapar, icone, sinal, contexto: () => ({ id: ativo, ficha }),
+  atualizar(inventario) {
+    const registro = registros.get(ativo);
+    if (!registro) throw Error('Abra um personagem antes de alterar o inventário.');
+    const atualizada = { ...ficha, inventario: normalizarInventario(inventario, armas) };
+    if (corpoFicha(registro.revisao, JSON.stringify(atualizada)).length > limiteEnvioFicha)
+      throw Error('A ficha atingiu o limite de salvamento. Encurte a descrição ou libere espaço no inventário.');
+    ficha = atualizada;
+    salvar();
+    renderFicha();
+    renderResultado();
+  },
+});
+
 function cardStat(iconeNome, rotulo, valor) {
   return '<div class="stat"><span class="stat-label">' + icone(iconeNome) + rotulo + '</span><strong>' + valor + '</strong></div>';
 }
@@ -200,6 +219,7 @@ function rotuloClasses(regras) {
 
 function renderFicha() {
   const r = calcular(ficha);
+  inventarioUI.renderizar(ficha, r);
   renderEspacos('ficha',r);
   $('nome-heroi').textContent = ficha.nome;
   $('classe-heroi').innerHTML = icone('shield') + escapar(rotuloClasses(r)) + ' <span aria-hidden="true">·</span> Nível ' + r.nivelTotal;
@@ -214,8 +234,9 @@ function renderFicha() {
     '<div class="attribute" title="' + nome + '"><span>' + abreviatura + '</span><strong>' + ficha[id] +
     '</strong><small>' + sinal(r.mods[id]) + '</small></div>').join('');
   const dano = r.dadoDano + ' ' + sinal(r.bonusDano);
-  let lista = habilidade('swords', r.arma.nome, 'Ataque corpo a corpo · Dano ' + r.arma.tipo,
-    [sinal(r.acerto + (r.armaSagrada ? r.bonusSagrada : 0)) + ' para acertar', dano]);
+  let lista = habilidade('swords', escapar(r.arma.nome), (r.arma.distancia ? 'Ataque à distância' : 'Ataque corpo a corpo') + ' · Dano ' + r.arma.tipo,
+    [sinal(r.acerto + (r.armaSagrada ? r.bonusSagrada : 0)) + ' para acertar', dano,
+      ...(r.arma.adicionais || []).map(extra => '+ ' + escapar(textoDanoAdicional(extra)))]);
   if (r.ataques > 1) lista += habilidade('flash', 'Ataque Extra', r.ataques + ' ataques na mesma ação Atacar');
   if (r.aura !== null) lista += habilidade('shield', 'Aura de Proteção', 'Bônus para você e aliados na aura de ' + (r.nivelPaladino < 18 ? '3 m' : '9 m'), [sinal(r.aura)]);
   if (r.odio) lista += habilidade('swords','Aura de Ódio','Bônus aos seus ataques com armas corpo a corpo.',[sinal(r.odio) + ' de dano']);
@@ -498,7 +519,7 @@ function renderAcoes() {
     .map(item => opcao(item.id, escapar(item.magia.nome + ' · ' + item.evento.nome))).join('');
   const poderes = (economia,canal) => acoesDeSubclasse(ficha,turno,economia).filter(p=>canal===undefined || Boolean(p.canal)===canal)
     .map(p=>opcao(p.id,escapar(p.nome))).join('');
-  $('acao').innerHTML = opcao('arma', 'Atacar · ' + r.arma.nome) +
+  $('acao').innerHTML = opcao('arma', 'Atacar · ' + escapar(r.arma.nome)) +
     (temEfeito('Shadow Blade') ? opcao('arma-sombria','Atacar · Lâmina Sombria') : '') +
     grupo('Habilidades do paladino', (r.nivelPaladino ? opcao('imposicao', habilidadesTurno.imposicao.nome) + opcao('sentido', 'Sentido Divino') : '') +
       (r.nimbus ? opcao('nimbus', 'Nimbus Sagrado') : '')) +
@@ -1804,6 +1825,7 @@ function renderAcao() {
   renderConfigInvocacao($('campos-invocar'),invoca?magia:null,Number($('circulo').value.replace('pacto:','')) || magia?.nivel || 0);
   renderMagiaComMeta('acao',invoca ? null : magia, r, ativo ? String(ativo.reuso.circulo) : $('circulo').value, reuso, ativo, invoca ? magia : null);
   renderDefesas($('defesas-acao'), usaArma ? [escolhida === 'arma-sombria' ? 'psíquico' : r.arma.tipo, ...(r.ataqueRadiante ? ['radiante'] : []),
+    ...(escolhida === 'arma-sombria' ? [] : (r.arma.adicionais || []).map(parte => parte.tipo)),
     ...(br.armaEspecial ? [armasDeSubclasse[br.armaEspecial].tipo] : []),
     ...(br.infecciosa ? ['psíquico'] : []),...(br.giganteElemental ? [br.giganteElemental] : []),
     ...(br.mp.monge?['contundente']:[]),...(br.mp.astral||r.porClasse.patrulheiro?.subclasseId==='andarilho-do-horizonte'?['de força']:[]),
@@ -1961,7 +1983,9 @@ function renderBonus() {
   const ativos = efeitosSimulados();
   const tiposMonge = id==='sub:raiosSolares'?['radiante']:['sub:rajadaGolpes','sub:arteMarcial'].includes(id)?
     ['contundente','necrótico','de força','de fogo']:[];
-  renderDefesas($('defesas-bonus'), poder?.arma ? [armasDeSubclasse[poder.armaEspecial]?.tipo || r.arma.tipo,...tiposMonge,...tiposMarciaisDeDano(r)] : modeloDanoMagia(magia)?.teste === 'ataque' ?
+  renderDefesas($('defesas-bonus'), poder?.arma || !$('arma-bonus').hidden ?
+    [armasDeSubclasse[poder?.armaEspecial]?.tipo || r.arma.tipo, ...tiposMonge, ...tiposMarciaisDeDano(r),
+      ...(r.arma.adicionais || []).map(parte => parte.tipo)] : modeloDanoMagia(magia)?.teste === 'ataque' ?
     ativos.filter(item => ['marca','perto','geral'].includes(item.modelo.gatilho)).map(item => item.buff.tipo) : []);
   $('bonus-opcoes').hidden = !(mostrarAlvo || (!reuso && magia?.nivel));
   $('campo-bonus-alvo').hidden = !mostrarAlvo;
@@ -2750,7 +2774,7 @@ $('form-diario').addEventListener('submit', ev => {
 
 function renderizar() { renderInicio(); renderFicha(); renderMagias(); renderResultado(); }
 
-const telasDoPersonagem = ['ficha', 'magias', 'diario', 'turno'];
+const telasDoPersonagem = ['ficha', 'inventario', 'magias', 'diario', 'turno'];
 
 function navegar() {
   const hash = location.hash.slice(1);
@@ -2799,7 +2823,7 @@ $('personagens').addEventListener('click', ev => {
   if (botao) abrirPersonagem(botao.dataset.personagem);
 });
 window.addEventListener('hashchange', navegar);
-document.querySelectorAll('[data-tab],.brand').forEach(el => el.addEventListener('click', ev => {
+document.querySelectorAll('[data-tab],[data-go],.brand').forEach(el => el.addEventListener('click', ev => {
   ev.preventDefault();
   history.pushState(null, '', el.getAttribute('href'));
   navegar();

@@ -5,6 +5,7 @@ Rode os comandos na raiz do repositório.
 ```sh
 npm run install:ci
 npm run build
+node --test tests/inventario.test.mjs
 git diff --check
 npm run dev
 ```
@@ -14,6 +15,8 @@ Abra [a mesa local](http://127.0.0.1:5173/mesa.html). Use personagens de teste n
 | Cenário | O que conferir |
 | --- | --- |
 | **Cadastro e atributos** | Crie um paladino de nível 9 com Força 18. Confira o modificador `+4`, o valor de ataque calculado e dois ataques dentro da ação Atacar. Crie uma segunda ficha e confirme que cada personagem mantém seus dados. |
+| **Inventário** | Cadastre uma espada com descrição, bônus +1 e 1d6 de fogo adicional. Equipe a arma, confira seu nome na ficha e use a espada no simulador. Teste um acerto, um crítico e resistência a fogo. Troque de arma e confirme que o orçamento de ações do turno continua correto. |
+| **Moedas e quantidades** | Salve moedas em duas denominações, consuma uma unidade de um item e recarregue a página. Confira os valores salvos e alterne de personagem para verificar que cada carteira e mochila são independentes. |
 | **Livros e multiclasse** | Escolha apenas o Livro do Jogador na ficha. Acrescente um suplemento e confira as opções liberadas. Crie uma composição de duas classes e confira que os níveis e as habilidades de cada classe aparecem após recarregar. |
 | **Grimório** | Adicione uma magia à ficha. Confirme que há duas opções em Catálogo e que **Catálogo completo** também encontra magias fora da ficha. Combine livro, classe, subclasse e círculo. Abra uma magia e confira as referências. |
 | **Economia de ações** | Use uma ação e tente repetir uma opção que exija a mesma ação. Confira o bloqueio e a disponibilidade da ação bônus, se ainda estiver livre. Avance o turno e confira o estado dos recursos. |

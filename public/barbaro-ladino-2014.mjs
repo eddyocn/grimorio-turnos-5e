@@ -1,5 +1,6 @@
 import { ajustarDefesa } from './dano-magias.mjs';
 import { alvoIgual, nomeAlvo } from './dano-buffs.mjs';
+import { chaveArma } from './inventario.mjs';
 
 const poder = (nivel,nome,economia,efeito,extra = {}) => ({nivel,nome,economia,efeito,br:true,...extra});
 const passiva = (nivel,nome,efeito) => poder(nivel,nome,'',efeito);
@@ -332,12 +333,12 @@ export function poderesAoIniciarFuria(ficha,regras,opcoes,rng,recursos) {
   }
   if (b.subclasseId==='caminho-do-gigante') {
     if (b.nivel>=6 && Object.hasOwn(elementosGigante,opcoes.elementoGigante))
-      uso.efeitosDeClasse.push(efeito('armaElemental',ficha.arma,Object.keys(elementosGigante).indexOf(opcoes.elementoGigante)+1));
+      uso.efeitosDeClasse.push(efeito('armaElemental',chaveArma(ficha),Object.keys(elementosGigante).indexOf(opcoes.elementoGigante)+1));
     uso.nota = 'Devastação do Gigante · alcance +'+(b.nivel>=14?'3 m':'1,5 m')+' e arremessos com Força recebem o bônus de Fúria.';
   }
   if (b.subclasseId==='arauto-da-tempestade') Object.assign(uso,resolverAuraTempestade(ficha,regras,opcoes,rng));
   if (b.subclasseId==='path-of-wild-magic') {
-    const surto = b.nivel>=14?iniciarSurtoSelvagem(b.nivel,rng):resolverSurto(d(8,rng),rng,ficha.arma);
+    const surto = b.nivel>=14?iniciarSurtoSelvagem(b.nivel,rng):resolverSurto(d(8,rng),rng,chaveArma(ficha));
     Object.assign(uso,surto);
   }
   return uso;
@@ -354,7 +355,7 @@ export function avisoPoderBr(id,p,ficha,turno,{efeitos,recursos,furia,ataques,ac
   if (id==='defesaCauda' && efeitos.formaBesta?.alvo!=='cauda') return 'A Forma da Besta precisa ser Cauda.';
   if (id==='saltoBestial' && (efeitos.adaptacaoBesta?.alvo!=='saltar' ||
       turno?.danos?.some(l=>l.origemPoder===id))) return 'Escolha a adaptação de salto após o descanso. Uma vez por turno.';
-  if (id==='trocarElemento' && efeitos.armaElemental?.alvo!==ficha.arma) return 'Empunhe a arma infundida nesta Fúria.';
+  if (id==='trocarElemento' && efeitos.armaElemental?.alvo!==chaveArma(ficha)) return 'Empunhe a arma infundida nesta Fúria.';
   if (id==='objetoTempestade' && ficha.escolhasBarbaro.ambiente==='mar') return 'O Mar concede natação e respiração subaquática.';
   if (p.aposCorpo && !ataques.some(l=>l.corpoACorpo && !l.turnoAlheio && (id!=='derrubarTotem'||l.acerto)))
     return 'Faça primeiro o ataque corpo a corpo contra o alvo elegível.';
@@ -430,13 +431,13 @@ export function resolverPoderBr(ctx) {
   if (id==='reacaoInstavel') {
     if (!turno?.recebidos?.some(l=>l.valor>0) && !turno?.ultimoTeste?.falhou && !opcoes.gatilhoExterno)
       throw Error('Registre um dano, uma resistência falha ou confirme o gatilho ocorrido na mesa.');
-    return {...uso,...(b.nivel>=14?iniciarSurtoSelvagem(b.nivel,rng):resolverSurto(d(8,rng),rng,ficha.arma))};
+    return {...uso,...(b.nivel>=14?iniciarSurtoSelvagem(b.nivel,rng):resolverSurto(d(8,rng),rng,chaveArma(ficha)))};
   }
   if (id==='escolherSurto') {
     const {dado,lados} = efeitos.escolhaSurto;
     const escolha = Number(opcoes.escolhaBr);
     if (!(escolha>=1&&escolha<=8) || dado!==lados && ![dado,lados].includes(escolha)) throw Error('Escolha um dos resultados dos dados.');
-    return {...uso,...resolverSurto(escolha,rng,ficha.arma)};
+    return {...uso,...resolverSurto(escolha,rng,chaveArma(ficha))};
   }
   if (id==='repetirSurto') {
     const numero = efeitos.surtoSelvagem.dado;
@@ -525,7 +526,7 @@ export function resolverPoderBr(ctx) {
     case 'trocarElemento': {
       const indice = Object.keys(elementosGigante).indexOf(opcoes.escolhaBr)+1;
       if (!indice) throw Error('Escolha um dos elementos.');
-      return {...uso,efeitosDeClasse:[efeito('armaElemental',ficha.arma,indice)]};
+      return {...uso,efeitosDeClasse:[efeito('armaElemental',chaveArma(ficha),indice)]};
     }
     case 'escaramuca': return {...uso,nota:'Deslocamento de reação disponível: '+inteiroBr(opcoes.quantidadeBr,0,400,30)*0.15+' m sem ataques de oportunidade.'};
     case 'reflexosLadrao':

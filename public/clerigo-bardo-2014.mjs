@@ -1,5 +1,6 @@
 import { ajustarDefesa } from './dano-magias.mjs';
 import { alvoIgual, nomeAlvo } from './dano-buffs.mjs';
+import { chaveArma } from './inventario.mjs';
 
 const poder = (nivel,nome,economia,efeito,dados={})=>({nivel,nome,economia,efeito,cb:true,...dados});
 const passiva=(nivel,nome,efeito)=>poder(nivel,nome,'',efeito);
@@ -521,7 +522,7 @@ export function resolverPoderCB(ctx){
     case 'bencaoForja':
       if(escolha==='arma'&&(ficha.bonusArma||r.arma.desarmado)||escolha==='armadura'&&!ficha.usaArmadura)
         throw Error('Equipe uma arma comum ou uma armadura comum para a bênção.');
-      return set(id,escolha==='arma'?'arma:'+ficha.arma:escolha);
+      return set(id,escolha==='arma'?'arma:'+chaveArma(ficha):escolha);
     case 'bencaoArtesao':
       if(valor<1||valor>100) throw Error('Informe um valor de 1 a 100 peças de ouro.');
       return {...uso,nota:'Bênção do Artesão · '+nome+' criado com '+valor+' PO em metal.'};

@@ -16,6 +16,7 @@
       <nav class="nav" aria-label="Seções">
         <a href="#inicio" data-tab="inicio" class="active"><span data-icon="group"></span>Personagens</a>
         <a href="#ficha" data-tab="ficha"><span data-icon="user"></span>Ficha</a>
+        <a href="#inventario" data-tab="inventario"><span data-icon="bag"></span>Inventário</a>
         <a href="#magias" data-tab="magias"><span data-icon="book"></span>Magias</a>
         <a href="#diario" data-tab="diario"><span data-icon="journal"></span>Diário</a>
         <a href="#turno" data-tab="turno"><span data-icon="swords"></span>Simulador</a>
@@ -50,6 +51,13 @@
         <section id="ficha" aria-labelledby="titulo-ficha" hidden>
           <div class="section-title"><div><span data-icon="user"></span><h2 id="titulo-ficha">Ficha do personagem</h2></div><span id="salvamento" class="save-state" role="status"></span></div>
           <div id="resumo" class="summary"></div>
+          <section class="panel equipment-summary" aria-labelledby="titulo-equipamento-ficha">
+            <div class="inventory-heading">
+              <h3 id="titulo-equipamento-ficha">Equipamento</h3>
+              <a class="button subtle" data-go="inventario" href="#inventario">Abrir inventário</a>
+            </div>
+            <dl id="equipamento-ficha" class="equipment-list"></dl>
+          </section>
           <section id="espacos-ficha" class="panel reservas-magicas" aria-labelledby="titulo-espacos-ficha" hidden>
             <div class="panel-title"><h3 id="titulo-espacos-ficha">Espaços de magia</h3></div>
             <div id="saldo-espacos-ficha" class="spell-slots"></div>
@@ -72,6 +80,45 @@
             <div class="panel-title"><h3 id="titulo-classe">Habilidades desbloqueadas</h3></div>
             <div id="ficha-classe"></div>
           </section>
+        </section>
+        <section id="inventario" aria-labelledby="titulo-inventario" hidden>
+          <div class="section-title inventory-heading">
+            <div><span data-icon="bag"></span><h2 id="titulo-inventario">Inventário</h2></div>
+            <button class="button primary" id="novo-item" type="button"><span data-icon="plus"></span>Novo item</button>
+          </div>
+          <p id="salvamento-inventario" class="save-state" role="status"></p>
+          <div class="inventory-grid">
+            <section class="panel" aria-labelledby="titulo-itens-inventario">
+              <div class="inventory-heading">
+                <h3 id="titulo-itens-inventario">Mochila</h3><span id="contagem-itens" class="selected-action"></span>
+              </div>
+              <div class="inventory-filters">
+                <label class="search"><span data-icon="search"></span><input id="buscar-item" type="search" aria-label="Buscar item" placeholder="Buscar por nome ou descrição"></label>
+                <label class="form-field"><span class="visually-hidden">Categoria</span><select id="filtro-item"></select></label>
+                <label class="check-row"><input id="filtro-equipados" type="checkbox"> Só equipados</label>
+              </div>
+              <ul id="lista-inventario" class="inventory-items"></ul>
+              <p id="inventario-vazio" class="inventory-empty"></p>
+            </section>
+            <div class="inventory-sidebar">
+              <section class="panel" aria-labelledby="titulo-equipados">
+                <div class="inventory-heading"><h3 id="titulo-equipados">Equipado</h3><span data-icon="shield"></span></div>
+                <dl id="equipamento-inventario" class="equipment-list"></dl>
+              </section>
+              <section class="panel" aria-labelledby="titulo-moedas">
+                <div class="inventory-heading"><h3 id="titulo-moedas">Moedas</h3><span data-icon="coins"></span></div>
+                <form id="form-moedas">
+                  <div class="coin-fields" id="campos-moedas"></div>
+                  <div class="inventory-heading coin-total">
+                    <span>Equivalente em ouro<strong id="total-moedas"></strong></span>
+                    <button type="submit" class="button subtle">Salvar moedas</button>
+                  </div>
+                  <p id="moedas-erro" class="form-error" role="alert" hidden></p>
+                </form>
+              </section>
+            </div>
+          </div>
+          <p id="aviso-inventario" class="turn-announcement" role="status"></p>
         </section>
         <section id="magias" aria-labelledby="titulo-magias" hidden>
           <div class="section-title"><div><span data-icon="book"></span><h2 id="titulo-magias">Grimório</h2></div><span id="contagem-magias" class="save-state"></span></div>
@@ -132,6 +179,11 @@
       </div>
       <section id="turno" class="simulator" aria-labelledby="titulo-turno" hidden>
         <div class="section-title"><div><span data-icon="swords"></span><h2 id="titulo-turno">Simulador de turno</h2></div></div>
+        <div id="arma-inventario-turno" class="panel turn-weapon" hidden>
+          <span class="ability-icon" data-icon="swords"></span>
+          <label class="form-field">Arma nas rolagens<select id="selecionar-arma-equipada"></select></label>
+          <p id="resumo-arma-equipada" class="selected-action"></p>
+        </div>
         <section id="economia" class="turn-budget" aria-label="Ações do turno"></section>
         <section id="espacos-turno" class="panel sim-panel reservas-magicas" aria-labelledby="titulo-espacos-turno" hidden>
           <div class="panel-title"><h3 id="titulo-espacos-turno">Espaços de magia</h3></div>
@@ -404,8 +456,8 @@
         <div class="edit-grid attr-edit" id="editar-atributos"></div>
         <h3>Equipamento e defesa</h3>
         <div class="edit-grid">
-          <label class="form-field wide">Arma<select name="arma" id="armas"></select></label>
-          <label class="form-field">Bônus mágico da arma<input name="bonusArma" type="number" min="0" max="3" required></label>
+          <label class="form-field wide">Arma da ficha<select name="arma" id="armas"></select><small>Usada quando nenhuma arma do inventário estiver selecionada.</small></label>
+          <label class="form-field">Bônus mágico da arma da ficha<input name="bonusArma" type="number" min="0" max="3" required></label>
           <label class="form-field">CA base<input name="ca" type="number" min="1" max="40" required></label>
           <label class="form-field">PV atuais<input name="pv" type="number" min="0" max="999" required></label>
           <label class="form-field">PV máximos<input name="pvMax" type="number" min="1" max="999" required></label>
@@ -482,6 +534,47 @@
         <button class="button subtle" id="cancelar-capitulo" type="button">Cancelar</button>
         <button class="button primary" type="submit">Salvar capítulo</button>
       </footer>
+    </form>
+  </dialog>
+  <dialog id="dialogo-item" class="inventory-dialog" aria-labelledby="titulo-editor-item">
+    <form id="form-item">
+      <div class="dialog-head">
+        <h2 id="titulo-editor-item">Novo item</h2>
+        <button class="icon-button" id="fechar-item" type="button" aria-label="Fechar item"><span data-icon="x"></span></button>
+      </div>
+      <div class="inventory-editor-body">
+        <label class="form-field">Nome<input id="item-nome" name="nome" required maxlength="80" autofocus></label>
+        <div class="inventory-editor-fields">
+          <label class="form-field">Categoria<select id="item-categoria" name="categoria"></select></label>
+          <label class="form-field">Quantidade<input id="item-quantidade" name="quantidade" type="number" min="0" max="9999" required inputmode="numeric"></label>
+        </div>
+        <label class="form-field">Descrição<textarea id="item-descricao" name="descricao" rows="4" maxlength="2000"></textarea></label>
+        <fieldset id="campos-item-arma" class="inventory-fieldset" hidden>
+          <legend>Dados de combate</legend>
+          <label class="form-field">Modelo de arma<select id="item-modelo-arma" name="modelo"></select><small>Define proficiência, alcance e propriedades como acuidade e duas mãos.</small></label>
+          <div class="inventory-weapon-fields">
+            <label class="form-field">Dados<input id="item-dados" name="dados" type="number" min="1" max="20" required inputmode="numeric"></label>
+            <label class="form-field">Dado<select id="item-dado" name="dado"></select></label>
+            <label class="form-field">Tipo de dano<select id="item-tipo" name="tipo"></select></label>
+            <label class="form-field">Atributo<select id="item-atributo" name="atributo"></select></label>
+            <label class="form-field">Bônus mágico<input id="item-bonus" name="bonus" type="number" min="0" max="10" required inputmode="numeric"></label>
+          </div>
+          <label class="check-row"><input name="magica" type="checkbox"> É uma arma mágica mesmo sem bônus numérico</label>
+          <div class="inventory-heading">
+            <h3>Dano adicional por acerto</h3>
+            <button class="button subtle" id="adicionar-dano-item" type="button">Adicionar dano</button>
+          </div>
+          <div id="danos-item" class="inventory-extra-fields"></div>
+        </fieldset>
+        <label id="campo-item-equipado" class="check-row"><input name="equipado" type="checkbox"> Equipar item</label>
+        <p id="aviso-edicao-item" class="selected-action" hidden></p>
+        <p id="item-erro" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions inventory-dialog-actions">
+        <button class="button subtle delete-item" id="remover-item" type="button" hidden>Remover item</button>
+        <button class="button subtle" id="cancelar-item" type="button">Cancelar</button>
+        <button class="button primary" type="submit">Salvar item</button>
+      </div>
     </form>
   </dialog>
   <script type="module" src="./mesa.mjs"></script>
