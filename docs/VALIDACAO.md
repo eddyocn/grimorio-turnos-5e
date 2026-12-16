@@ -21,6 +21,7 @@ Abra [a mesa local](http://127.0.0.1:5173/mesa.html). Use personagens de teste n
 | **Dano, bônus e controle** | Lance uma magia de dano direto e confira o total mostrado. Com Destruição Lancinante ativa, confira o dano extra em um acerto elegível. Teste Imobilizar Pessoa com um humanoide e veja como a condição interfere no ataque seguinte. |
 | **Habilidade de classe** | Use Surto de Ação ou Magia Acelerada e confira a ação disponível, o consumo do recurso e o comportamento quando o saldo acaba. |
 | **Diário** | Crie um capítulo com título e data, recarregue e confirme que ele continua na ficha correta. |
+| **Navegação** | Alterne entre Ficha, Magias, Diário, Simulador e Compêndio. Confira que cada tela aparece sozinha e que o turno continua do ponto em que parou ao voltar ao Simulador. |
 | **Tela pequena** | No celular ou na visualização móvel do navegador, percorra Ficha, Magias, Diário e Simulador e confira o acesso aos botões e filtros. |
 
 Para revisar a sincronização, use uma instância autenticada com D1. Edite a mesma ficha em duas abas carregadas no mesmo estado e confirme que uma gravação antiga recebe aviso de conflito em vez de substituir a edição mais nova.

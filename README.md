@@ -20,7 +20,7 @@ Aplicação web em português para jogadores de **Dungeons & Dragons 5ª ediçã
 1. Em **Personagens**, crie uma ficha. Selecione os livros da campanha, a classe, a subclasse e o nível. Adicione outras classes se o personagem usar multiclasse.
 2. Preencha atributos e equipamento. Os modificadores são calculados a partir dos valores dos atributos. Por exemplo, **Força 18** dá **+4** de modificador. Com uma espada que use Força, entram também a proficiência, se aplicável, e os bônus da arma.
 3. Adicione as magias na edição da ficha. A lista serve para organizar as magias do personagem e aceita quantas você precisar cadastrar. Os espaços por círculo continuam limitando as conjurações que consomem esse recurso no simulador.
-4. Abra **Simulador**, configure o alvo e escolha a ação ou habilidade. Um paladino de nível 9, por exemplo, faz dois ataques ao usar a ação **Atacar** por causa de Ataque Extra. Os dois ataques fazem parte da mesma ação.
+4. Abra a aba **Simulador** para acessar os controles de combate. Configure o alvo e escolha a ação ou habilidade. Um paladino de nível 9, por exemplo, faz dois ataques ao usar a ação **Atacar** por causa de Ataque Extra. Os dois ataques fazem parte da mesma ação.
 5. Depois da sessão, abra **Diário** e registre o capítulo com título, data e anotações.
 
 ## Rodar na sua máquina

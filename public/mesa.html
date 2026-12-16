@@ -45,9 +45,9 @@
         <button class="button subtle" id="editar" type="button"><span data-icon="edit"></span>Editar ficha</button>
       </div>
     </section>
-    <div id="colunas" class="columns" hidden>
-      <div class="main-pane">
-        <section id="ficha" class="view" aria-labelledby="titulo-ficha">
+    <div id="conteudo-personagem" class="character-content" hidden>
+      <div>
+        <section id="ficha" aria-labelledby="titulo-ficha" hidden>
           <div class="section-title"><div><span data-icon="user"></span><h2 id="titulo-ficha">Ficha do personagem</h2></div><span id="salvamento" class="save-state" role="status"></span></div>
           <div id="resumo" class="summary"></div>
           <section id="espacos-ficha" class="panel reservas-magicas" aria-labelledby="titulo-espacos-ficha" hidden>
@@ -73,7 +73,7 @@
             <div id="ficha-classe"></div>
           </section>
         </section>
-        <section id="magias" class="view" aria-labelledby="titulo-magias" hidden>
+        <section id="magias" aria-labelledby="titulo-magias" hidden>
           <div class="section-title"><div><span data-icon="book"></span><h2 id="titulo-magias">Grimório</h2></div><span id="contagem-magias" class="save-state"></span></div>
           <div class="panel grimorio">
             <div id="slots" class="spell-slots"></div>
@@ -93,7 +93,7 @@
             <button id="mais-magias" class="button subtle" type="button" hidden>Mostrar mais</button>
           </div>
         </section>
-        <section id="diario" class="view" aria-labelledby="titulo-diario" hidden>
+        <section id="diario" aria-labelledby="titulo-diario" hidden>
           <div class="section-title diary-heading">
             <div><span data-icon="journal"></span><h2 id="titulo-diario">Diário do jogador</h2></div>
             <button class="button primary" id="novo-capitulo" type="button"><span data-icon="plus"></span>Novo capítulo</button>
@@ -119,7 +119,7 @@
             </article>
           </div>
         </section>
-        <section id="compendio" class="view" aria-labelledby="titulo-compendio" hidden>
+        <section id="compendio" aria-labelledby="titulo-compendio" hidden>
           <div class="section-title"><div><span data-icon="badge"></span><h2 id="titulo-compendio">Compêndio de classes</h2></div></div>
           <div class="panel">
             <div class="catalog-filters">
@@ -130,7 +130,7 @@
           </div>
         </section>
       </div>
-      <aside id="turno" class="simulator" aria-labelledby="titulo-turno">
+      <section id="turno" class="simulator" aria-labelledby="titulo-turno" hidden>
         <div class="section-title"><div><span data-icon="swords"></span><h2 id="titulo-turno">Simulador de turno</h2></div></div>
         <section id="economia" class="turn-budget" aria-label="Ações do turno"></section>
         <section id="espacos-turno" class="panel sim-panel reservas-magicas" aria-labelledby="titulo-espacos-turno" hidden>
@@ -371,7 +371,7 @@
         <p class="form-message error-turno" id="aviso-sim" role="alert" hidden></p>
         <section id="resultado" class="panel results" aria-label="Resultado do turno"></section>
         <p id="aviso-turno" class="turn-announcement" role="status"></p>
-      </aside>
+      </section>
     </div>
     <footer><a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">SRD 5.1 · Wizards of the Coast LLC</a><span>Dados adaptados sob <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></span><a href="https://github.com/5e-bits/5e-database" target="_blank" rel="noopener">Base do SRD 2014</a><a href="https://github.com/5e-bits/5e-srd-api" target="_blank" rel="noopener">Tradução de 2014</a></footer>
   </main>

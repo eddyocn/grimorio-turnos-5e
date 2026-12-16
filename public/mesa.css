@@ -71,7 +71,8 @@ h1 { font: 600 clamp(2.6rem, 5vw, 4.45rem)/.99 var(--serif); letter-spacing: -.0
 .character-hp .icon { color: var(--mint); width: 15px; height: 15px; }
 .character-arrow { color: var(--gold); font-size: 1.6rem; line-height: 1; }
 .character-empty { padding: 21px; color: var(--muted); }
-.columns { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 28px; align-items: start; margin-top: 27px; }
+.character-content { margin-top: 27px; }
+.simulator { max-width: 900px; margin-inline: auto; }
 .section-title { min-height: 34px; margin-bottom: 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .section-title > div { display: flex; gap: 9px; align-items: center; min-width: 0; }
 .section-title .icon { color: var(--gold); width: 21px; height: 21px; }
@@ -235,7 +236,6 @@ dialog::backdrop { background: #0c0910cc; }
 .secondary-class footer { margin-top: 8px; display: flex; justify-content: flex-end; gap: 6px; }
 .secondary-class footer .button { padding: .38rem .62rem; min-height: 35px; font-size: .82rem; }
 .form-error { color: var(--red); margin-top: 12px; }
-body[data-vista="diario"] .columns { display: block; }
 .diary-heading { flex-wrap: wrap; }
 .diary-heading .button .icon { color: inherit; width: 17px; height: 17px; }
 #salvamento-diario { margin: -4px 0 13px; white-space: normal; }
@@ -271,7 +271,6 @@ body[data-vista="diario"] .columns { display: block; }
 .attr-edit { grid-template-columns: repeat(3,1fr); }
 .icon-button { border: 1px solid var(--line); border-radius: 7px; padding: 6px; background: var(--field); }
 @media (max-width: 1000px) {
-  .columns { gap: 17px; grid-template-columns: minmax(0,1.4fr) minmax(300px,1fr); }
   .layout, .top-inner { padding-left: 23px; padding-right: 23px; }
   .stat-label { font-size: .77rem; gap: 4px; }
   .stat { padding-left: 9px; padding-right: 9px; }
@@ -284,8 +283,7 @@ body[data-vista="diario"] .columns { display: block; }
   .nav { order: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding: 4px 0 9px; }
 }
 @media (max-width: 790px) {
-  .columns { display: block; margin-top: 20px; }
-  body[data-vista="turno"] .main-pane, body:not([data-vista="turno"]) .simulator { display: none; }
+  .character-content { margin-top: 20px; }
   .hero::before { background-position: 69% 43%; }
 }
 @media (max-width: 550px) {

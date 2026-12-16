@@ -2750,24 +2750,21 @@ $('form-diario').addEventListener('submit', ev => {
 
 function renderizar() { renderInicio(); renderFicha(); renderMagias(); renderResultado(); }
 
+const telasDoPersonagem = ['ficha', 'magias', 'diario', 'turno'];
+
 function navegar() {
   const hash = location.hash.slice(1);
-  const vista = hash === 'compendio' || (ativo && ['ficha', 'magias', 'diario', 'turno'].includes(hash)) ? hash : 'inicio';
-  document.body.dataset.vista = vista;
-  const atual = vista === 'turno' ? ['ficha','magias','compendio'].find(id => !$(id).hidden) || 'ficha' : vista;
-  $('inicio').hidden = vista !== 'inicio';
+  const vista = hash === 'compendio' || (ativo && telasDoPersonagem.includes(hash)) ? hash : 'inicio';
+  for (const tela of ['inicio', ...telasDoPersonagem, 'compendio']) {
+    $(tela).hidden = tela !== vista;
+  }
   $('heroi').hidden = vista === 'inicio' || !ativo;
-  $('colunas').hidden = vista === 'inicio';
+  $('conteudo-personagem').hidden = vista === 'inicio';
   $('avatar').hidden = vista === 'inicio' || !ativo;
-  $('turno').hidden = !ativo || vista === 'diario';
-  $('diario').hidden = atual !== 'diario';
   if (vista === 'diario') renderDiario();
-  $('ficha').hidden = atual !== 'ficha';
-  $('magias').hidden = atual !== 'magias';
-  $('compendio').hidden = atual !== 'compendio';
   document.querySelectorAll('[data-tab]').forEach(el => {
     const ativo = el.dataset.tab === vista;
-    el.hidden = !registros.size && ['ficha','magias','diario','turno'].includes(el.dataset.tab);
+    el.hidden = !registros.size && telasDoPersonagem.includes(el.dataset.tab);
     el.classList.toggle('active', ativo);
     if (ativo) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
   });
