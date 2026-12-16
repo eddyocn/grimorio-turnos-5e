@@ -1,6 +1,6 @@
 import {
-  armasDoInventario, categoriasInventario, limiteAdicionais, limiteMoedas, limiteQuantidade,
-  ladosInventario, moedasInventario, mudarEquipamento, normalizarItemInventario, normalizarMoedas, totalEmOuro,
+  armaduras2014, armasDoInventario, categoriasInventario, limiteAdicionais, limiteMoedas, limiteQuantidade,
+  ladosInventario, moedasInventario, mudarEquipamento, normalizarItemInventario, normalizarMoedas, pocoes2014, totalEmOuro,
 } from './inventario.mjs';
 
 const numero = new Intl.NumberFormat('pt-BR');
@@ -34,6 +34,8 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
   $('item-atributo').innerHTML = op('', 'Padrão do modelo') + atributos.map(([id, nome]) => op(id, nome)).join('');
   $('item-dado').innerHTML = opDado;
   $('item-tipo').innerHTML = opTipo;
+  $('item-modelo-pocao').innerHTML = op('', 'Somente controle de estoque') + Object.entries(pocoes2014)
+    .map(([id, p]) => op(id, p.nome + ' · ' + p.dados + 'd4 + ' + p.fixo)).join('');
   $('campos-moedas').innerHTML = moedasInventario.map(([id, nome]) =>
     '<label class="form-field">' + nome + ' <small>' + id.toUpperCase() + '</small><input name="' + id +
     '" type="number" inputmode="numeric" min="0" max="' + limiteMoedas + '" step="1" value="0" required></label>').join('');
@@ -45,6 +47,15 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
   function erro(id, mensagem = '') {
     $(id).textContent = mensagem;
     $(id).hidden = !mensagem;
+  }
+
+  function resumoProtecao(item) {
+    const { protecao } = item;
+    if (!protecao) return '';
+    const modelo = armaduras2014[protecao.modelo];
+    if (!modelo) return '+' + (2 + protecao.bonus) + ' à CA';
+    const destreza = modelo.tipo === 'pesada' ? '' : modelo.tipo === 'media' ? ' + Des (máx. +2)' : ' + Des';
+    return modelo.nome + ' · CA ' + modelo.ca + destreza + (protecao.bonus ? ' + ' + protecao.bonus : '');
   }
 
   function atualizarLista(inventario = contexto().ficha.inventario) {
@@ -63,9 +74,12 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
       const nome = escapar(item.nome);
       const arma = item.arma;
       const ativa = inventario.armaAtiva === item.id;
+      const pocao = pocoes2014[item.pocao];
+      const detalhe = resumoProtecao(item) || (pocao ? pocao.nome + ' · ' + pocao.dados + 'd4 + ' + pocao.fixo + ' PV' : '');
       const atributos = arma ? '<p>' + arma.dados + 'd' + arma.dado + ' ' + arma.tipo +
         (arma.bonus ? ' · ' + sinal(arma.bonus) + ' mágico' : arma.magica ? ' · Mágica' : '') +
-        (arma.adicionais.length ? ' · ' + escapar(arma.adicionais.map(textoDanoAdicional).join(' · ')) : '') + '</p>' : '';
+        (arma.adicionais.length ? ' · ' + escapar(arma.adicionais.map(textoDanoAdicional).join(' · ')) : '') + '</p>' :
+        detalhe ? '<p>' + escapar(detalhe) + '</p>' : '';
       return '<li class="inventory-item" data-item="' + item.id + '"' + (item.equipado ? ' data-equipped' : '') + '><div class="inventory-item-head">' +
         '<span class="ability-icon">' + icone(cat.icone) + '</span><div class="inventory-item-info">' +
         '<h4>' + nome + '</h4><p>' + cat.nome +
@@ -81,7 +95,7 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
         (cat.equipavel && item.quantidade ? '<button class="button subtle" type="button" data-inv="equipar">' +
           (item.equipado ? 'Desequipar' : 'Equipar') + '</button>' : '') +
         (item.equipado && arma && !ativa ? '<button class="button subtle" type="button" data-inv="ativar">Usar nos ataques</button>' : '') +
-        (item.categoria === 'consumivel' && item.quantidade ? '<button class="button subtle" type="button" data-inv="menos">Consumir 1</button>' : '') +
+        (item.categoria === 'consumivel' && !pocao && item.quantidade ? '<button class="button subtle" type="button" data-inv="menos">Consumir 1</button>' : '') +
         '<button class="button subtle edit-item" type="button" data-inv="editar" aria-label="Editar ' + nome + '">Editar</button></div></li>';
     }).join('');
   }
@@ -92,10 +106,10 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
     const linhas = armaLegada ? [['Arma da ficha', regras.arma.nome, 'Usada nos ataques']] : [];
     for (const item of itens) {
       linhas.push([categoriasInventario[item.categoria].nome, item.nome,
-        item.id === ficha.inventario.armaAtiva ? 'Usada nos ataques' : '']);
+        item.id === ficha.inventario.armaAtiva ? 'Usada nos ataques' : resumoProtecao(item)]);
     }
     return linhas.map(([categoria, nome, estado]) => '<div><dt>' + categoria + '</dt><dd><strong>' + escapar(nome) +
-      '</strong>' + (estado ? '<small>' + estado + '</small>' : '') + '</dd></div>').join('');
+      '</strong>' + (estado ? '<small>' + escapar(estado) + '</small>' : '') + '</dd></div>').join('');
   }
 
   function mostrarTotal(moedas) {
@@ -113,6 +127,14 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
     }
     const { inventario } = ficha;
     $('equipamento-inventario').innerHTML = $('equipamento-ficha').innerHTML = equipamento(ficha, regras);
+    const { defesa } = regras;
+    const resumoCA = 'CA ' + regras.armadura + ' · ' + defesa.formula +
+      (defesa.bonusEscudo ? ' · Escudo +' + defesa.bonusEscudo : '');
+    $('ca-equipamento-inventario').textContent = $('ca-equipamento-ficha').textContent = resumoCA;
+    $('ativar-ca-inventario').checked = defesa.automatico;
+    $('moedas-ficha').innerHTML = moedasInventario.map(([id, nome]) => '<div><dt>' + nome +
+      '</dt><dd>' + numero.format(inventario.moedas[id]) + '</dd></div>').join('');
+    $('total-moedas-ficha').textContent = 'Total equivalente a ' + numero.format(totalEmOuro(inventario.moedas)) + ' PO';
     atualizarLista(inventario);
     if (!editandoMoedas) {
       carteira = inventario.moedas;
@@ -130,12 +152,27 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
   }
 
   function sincronizarCampos() {
-    const cat = categoriasInventario[$('item-categoria').value];
-    const arma = $('item-categoria').value === 'arma';
+    const categoria = $('item-categoria').value;
+    const cat = categoriasInventario[categoria];
+    const arma = categoria === 'arma';
+    const protecao = categoria === 'armadura' || categoria === 'escudo';
     $('campos-item-arma').hidden = $('campos-item-arma').disabled = !arma;
+    $('campos-item-protecao').hidden = $('campos-item-protecao').disabled = !protecao;
+    $('item-bonus-ca').disabled = !protecao || !campo('protecao').value;
+    $('campos-item-pocao').hidden = $('campos-item-pocao').disabled = categoria !== 'consumivel';
     $('campo-item-equipado').hidden = campo('equipado').disabled = !cat.equipavel || Number(campo('quantidade').value) === 0;
-    $('aviso-edicao-item').hidden = !['armadura', 'escudo'].includes($('item-categoria').value);
-    $('aviso-edicao-item').textContent = 'A classe de armadura continua configurada na Ficha.';
+    const aviso = protecao && !campo('protecao').value ? 'Escolha um modelo para incluir esta peça na CA automática.' :
+      categoria === 'consumivel' && campo('pocao').value ? 'A poção fica disponível na lista de ações do Simulador.' : '';
+    $('aviso-edicao-item').hidden = !aviso;
+    $('aviso-edicao-item').textContent = aviso;
+  }
+
+  function preencherModelosProtecao(atual) {
+    const escudo = campo('categoria').value === 'escudo';
+    const modelos = escudo ? [['escudo', { nome: 'Escudo · +2 de CA' }]] : Object.entries(armaduras2014);
+    campo('protecao').innerHTML = op('', 'Somente registro') + modelos.map(([id, modelo]) => op(id, modelo.nome)).join('');
+    campo('protecao').value = atual ?? (escudo ? 'escudo' : '');
+    campo('bonusCa').value = 0;
   }
 
   function dadosModelo() {
@@ -173,6 +210,9 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
     $('titulo-editor-item').textContent = item ? 'Editar item' : 'Novo item';
     campo('nome').value = item?.nome ?? '';
     campo('categoria').value = item?.categoria ?? 'outro';
+    preencherModelosProtecao(item ? item.protecao?.modelo ?? '' : undefined);
+    campo('bonusCa').value = item?.protecao?.bonus ?? 0;
+    campo('pocao').value = item?.pocao ?? '';
     campo('quantidade').value = item?.quantidade ?? 1;
     campo('descricao').value = item?.descricao ?? '';
     campo('equipado').checked = item?.equipado ?? false;
@@ -207,7 +247,12 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
 
   $('novo-item').addEventListener('click', () => abrir());
   for (const id of ['fechar-item', 'cancelar-item']) $(id).addEventListener('click', () => dialogo.close());
-  $('item-categoria').addEventListener('change', sincronizarCampos);
+  $('item-categoria').addEventListener('change', () => {
+    preencherModelosProtecao();
+    sincronizarCampos();
+  });
+  $('item-modelo-protecao').addEventListener('change', sincronizarCampos);
+  $('item-modelo-pocao').addEventListener('change', sincronizarCampos);
   $('item-quantidade').addEventListener('input', sincronizarCampos);
   $('item-modelo-arma').addEventListener('change', dadosModelo);
   $('adicionar-dano-item').addEventListener('click', () => adicionarDano()?.querySelector('select').focus());
@@ -228,6 +273,8 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
       const item = normalizarItemInventario({
         id: original?.id || crypto.randomUUID(), nome: dados.get('nome'), categoria: dados.get('categoria'),
         quantidade: dados.get('quantidade'), descricao: dados.get('descricao'), equipado: dados.has('equipado'),
+        protecao: { modelo: dados.get('protecao'), bonus: dados.get('bonusCa') },
+        pocao: dados.get('pocao'),
         arma: { base: dados.get('modelo'), dados: dados.get('dados'), dado: dados.get('dado'), tipo: dados.get('tipo'),
           atributo: dados.get('atributo'), bonus: dados.get('bonus'), magica: dados.has('magica'),
           adicionais: dados.getAll('extraTipo').map((tipo, indice) => ({
@@ -320,6 +367,17 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
     try { atualizar({ ...inventario, armaAtiva: selectArma.value }); }
     catch (e) {
       selectArma.value = inventario.armaAtiva;
+      aviso(e.message);
+    }
+  });
+  $('ativar-ca-inventario').addEventListener('change', ev => {
+    const { inventario } = contexto().ficha;
+    const modoCa = ev.target.checked ? 'auto' : 'manual';
+    try {
+      atualizar({ ...inventario, modoCa });
+      aviso('Cálculo de CA atualizado.');
+    } catch (e) {
+      ev.target.checked = inventario.modoCa === 'auto';
       aviso(e.message);
     }
   });

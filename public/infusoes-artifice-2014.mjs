@@ -1,5 +1,5 @@
 import { tiposBuff } from './dano-buffs.mjs';
-import { itemEmpunhado } from './inventario.mjs';
+import { equipamentoDefensivo, itemEmpunhado } from './inventario.mjs';
 
 const definicao=(nome,alvos,dados={})=>({nome,alvos,nivel:2,...dados});
 export const elementosInfusao=tiposBuff.filter(t=>!['contundente','cortante','perfurante'].includes(t));
@@ -108,10 +108,12 @@ export function normalizarInfusoes(dados,nivel,armeiro,armas,ficha){
 
 export function infusoesEquipadas(ficha,artifice,efeitos){
   if(!artifice) return {};
+  const defesa = equipamentoDefensivo(ficha);
   return Object.fromEntries((ficha.escolhasDBA?.itensInfundidos?.itens||[]).filter(item=>{
     if(item.alvo==='aliado'||!item.sintonizado) return false;
-    if(item.alvo==='armadura') return ficha.usaArmadura;
-    if(item.alvo==='escudo') return ficha.usaEscudo;
+    if(item.alvo==='armadura') return defesa.usaArmadura && !defesa.armadura?.protecao.bonus;
+    if(item.alvo==='escudo') return defesa.usaEscudo && !defesa.escudo?.protecao.bonus;
+    if(item.alvo==='vestes') return !defesa.usaArmadura;
     if(item.alvo==='armaArcana') return Boolean(efeitos?.armaduraArcana);
     if(item.alvo==='arma'&&(ficha.bonusArma||itemEmpunhado(ficha))) return false;
     return true;

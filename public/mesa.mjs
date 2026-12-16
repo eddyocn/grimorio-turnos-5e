@@ -1,7 +1,8 @@
 import { avancarEfeitos, aplicarTurno, armas, atributos, estilosPatrulheiro, bloqueioConjuracao, buffsDaFicha, calcular, catalogoPersonagem, classes, classesDaFicha, configurarDanoDeBuff, custosMagia, demo, descansar, efeitosDoTurno, encerrarEfeito, estaPreparada, habilidadesTurno, limite, magias, magiasPorLivro, normalizar, opcoesGolpeDivino, podeConjurar, resumoDeMagia, rolarBonus, rolarGolpeDivino, rolarQueimadura, rolarTurno, saldoCanal, sinal, tipoDeConjuracao, validarMulticlasse } from './regras.mjs';
 import { dataDeSessaoValida } from './diario.mjs';
-import { normalizarInventario } from './inventario.mjs';
+import { equipamentoDefensivo, normalizarInventario, pocoes2014 } from './inventario.mjs';
 import { montarInventario, textoDanoAdicional } from './inventario-ui.mjs';
+import { pocoesDisponiveis } from './regras.mjs';
 import { espacosParaPoderDivino, registrarMovimentoDoTurno, saldosEspacosMagia } from './regras.mjs';
 import { livrosDaMagia, magiaNosLivros, modificador } from './regras.mjs';
 import { listasOpcionaisDaMagia } from './regras.mjs';
@@ -226,7 +227,7 @@ function renderFicha() {
   $('avatar').textContent = ficha.nome.split(/\s+/).slice(0, 2).map(nome => nome[0]).join('').toUpperCase();
   $('resumo').innerHTML = [
     cardStat('heart', 'Pontos de vida', ficha.pv + '<small> / ' + ficha.pvMax + (ficha.pvTemp ? ' · ' + ficha.pvTemp + ' temp.' : '') + '</small>'),
-    cardStat('shield', 'Armadura', r.armadura),
+    cardStat('shield', 'Classe de Armadura', r.armadura),
     cardStat('flash', 'Iniciativa', sinal(r.iniciativa)),
     cardStat('badge', 'Proficiência', sinal(r.prof))
   ].join('');
@@ -526,6 +527,8 @@ function renderAcoes() {
     grupo('Canalizar Divindade', (r.podeArmaSagrada ? opcao('sagrada', 'Arma Sagrada') + opcao('repelir', 'Expulsar os Profanos') : '') +
       (r.canalClerigo ? opcao('expulsarMortos', 'Expulsar Mortos-vivos') : '') + poderes('acao',true)) +
     grupo('Subclasse',poderes('acao',false)) +
+    grupo('Poções do inventário', pocoesDisponiveis(ficha, turno)
+      .map(item => opcao('pocao:' + item.id, escapar(item.nome) + ' · ' + item.disponiveis + ' un.')).join('')) +
     grupo('Habilidades do alquimista', r.reagentes && !estaPreparada(ficha, r, restauracao, 'artifice') ?
       opcao(valorMagia('artifice', restauracao), 'Restauração Menor · Reagentes Restauradores') : '') +
     grupo('Efeitos ativos', (temEfeito('Flame Blade') ? opcao('atacar:lamina-flamejante', 'Atacar com Lâmina Flamejante') : '') +
@@ -1782,6 +1785,8 @@ function tiposMarciaisDeDano(r) {
 function renderAcao() {
   const r = calcular(ficha);
   const { id: escolhida, origem } = escolhaSimulador($('acao').value);
+  const pocao = escolhida.startsWith('pocao:') && pocoesDisponiveis(ficha, turno).find(item => item.id === escolhida.slice(6));
+  $('campo-alvo-pocao').hidden = !pocao;
   const ativo = opcoesDanoAtivo(ficha, turno?.aplicado ? null : turno).find(item => item.id === escolhida);
   const reuso = Boolean(ativo || magiasEmReuso[escolhida]);
   const magia = ativo?.magia || magias.find(m => reuso ? m.original === magiasEmReuso[escolhida] : m.id === escolhida);
@@ -1857,6 +1862,9 @@ function renderAcao() {
         ' · ' + sinal(r.acerto + (r.armaSagrada ? r.bonusSagrada : 0)) + ' para acertar') +
       ataquesAtivos.filter(item => !item.buff.estado && item.buff.pessoal)
         .map(item => ' · ' + item.magia.nome + (item.buff.alvo ? ' (' + item.buff.alvo + ')' : '')).join('');
+  } else if (pocao) {
+    const modelo = pocoes2014[pocao.pocao];
+    descricao = modelo.dados + 'd4 + ' + modelo.fixo + ' PV · 1 ação · 1 unidade do inventário';
   } else if (expulsa) {
     descricao = 'Canalizar Divindade · 1 uso · Resistência de Sabedoria, CD ' + r.porClasse[escolhida === 'repelir' ? 'paladino' : 'clerigo'].cd;
   } else {
@@ -1873,6 +1881,7 @@ function usoDaAcao() {
   return turno?.acao === 'arma' ? 'Atacar' : nomeDaOpcao(turno?.acao);
 }
 function nomeDaOpcao(id) {
+  if (id?.startsWith('pocao:')) return ficha.inventario.itens.find(item => item.id === id.slice(6))?.nome || 'Usar poção';
   if (id?.startsWith('anciao:')) return 'Campeão Ancião · '+magias.find(m=>m.id===id.split(':')[1])?.nome;
   if (id?.startsWith('sub:')) return ['acao','bonus','reacao','livre'].flatMap(tipo=>acoesDeSubclasse(ficha,turno,tipo)).find(p=>p.id===id)?.nome;
   if (id?.startsWith('acelerada:')) return 'Magia Acelerada · ' + magias.find(item=>item.id===id.slice(10))?.nome;
@@ -2071,8 +2080,10 @@ function renderEconomia() {
   $('aviso-letargia').hidden = !letargia;
   $('aviso-tumba').hidden = !tumba;
   $('rotulo-acao').textContent = agirNoSurto ? 'Ação de Surto' : 'Ação';
-  $('texto-botao-acao').textContent = turno?.aplicado ? 'Turno encerrado' : agirNoSurto ? 'Rolar ação de Surto' :
-    acao ? 'Ação já usada neste turno' : 'Rolar ação';
+  const usandoPocao = $('acao').value.startsWith('pocao:');
+  $('texto-botao-acao').textContent = turno?.aplicado ? 'Turno encerrado' :
+    agirNoSurto && !usandoPocao ? 'Rolar ação de Surto' :
+    acao && !agirNoSurto ? 'Ação já usada neste turno' : usandoPocao ? 'Usar poção' : 'Rolar ação';
   const acoes = [['Ação', acao], ['Ação bônus', bonus]];
   if (!$('simular-reacao').hidden || turno?.reacao) acoes.push(['Reação', nomeDaOpcao(turno?.reacao?.id)]);
   if (ativa || turno?.velocidade) acoes.push(['Ação de Velocidade', acoesDeVelocidade[turno?.velocidade?.id]]);
@@ -2094,7 +2105,7 @@ function renderRecursosTurno() {
     r.furiaMax ? 'Fúria · ' + (r.furiaMax === Infinity ? 'usos ilimitados' :
       Math.max(0,r.furia - Number(!turno?.aplicado && turno?.bonus?.id === 'furia')) + ' / ' + r.furiaMax + ' usos') : '',
     estado.furiaRodadas ? 'Fúria ativa · ' + estado.furiaRodadas + ' rodada(s)' +
-      (ficha.armaduraPesada ? ' · Armadura pesada suprime os benefícios' : ' · Resistência a contundente, cortante e perfurante') : '',
+      (r.defesa.armaduraPesada ? ' · Armadura pesada suprime os benefícios' : ' · Resistência a contundente, cortante e perfurante') : '',
     r.furtivoDados ? 'Ataque Furtivo · ' + r.furtivoDados + 'd6 · ' +
       ([turno,turno?.acaoSurto,turno?.bonus,turno?.velocidade].some(uso=>uso?.linhas?.some(linha=>linha.furtivoUsado)) ? 'usado' : 'disponível') : '',
     r.surtoMax ? 'Surto de Ação · ' + Math.max(0,r.surto - Number(!turno?.aplicado && Boolean(turno?.surtoAtivado))) + ' / ' + r.surtoMax + ' usos' : '',
@@ -2208,10 +2219,10 @@ function renderRecursosTurno() {
   const lad = r.porClasse.ladino;
   const bar = r.porClasse.barbaro;
   const totem = bar?.subclasseId==='caminho-do-guerreiro-totemico' && estado.furiaRodadas;
-  const alce = totem && ficha.escolhasBarbaro.totem==='alce' && !ficha.armaduraPesada ? 4.5 : 0;
+  const alce = totem && ficha.escolhasBarbaro.totem==='alce' && !r.defesa.armaduraPesada ? 4.5 : 0;
   const batedor = lad?.subclasseId==='batedor' && lad.nivel>=9 ? 3 : 0;
   const monge=r.porClasse.monge;
-  const movMonge=monge?.nivel>=2&&!ficha.usaArmadura&&!ficha.usaEscudo?3+[6,10,14,18].filter(n=>monge.nivel>=n).length*1.5:0;
+  const movMonge=monge?.nivel>=2&&!r.defesa.usaArmadura&&!r.defesa.usaEscudo?3+[6,10,14,18].filter(n=>monge.nivel>=n).length*1.5:0;
   const movSubclasse=Math.max(turno?.deslocamentoExtraMP||0,turno?.acaoSurto?.deslocamentoExtraMP||0)+(turno?.bonus?.deslocamentoExtraMP||0)+
     Math.max(turno?.deslocamentoExtraCB||0,turno?.acaoSurto?.deslocamentoExtraCB||0)+(marcial.efeitos.contoViajante&&ficha.pvTemp?3:0);
   const pedra=marcial.efeitos.pedraTransmutador?.dado&&marcial.efeitos.pedraTransmutador.alvo==='velocidade'?3:0;
@@ -2219,7 +2230,7 @@ function renderRecursosTurno() {
   const bonusMF=(marcial.efeitos.cancaoLamina?3:0)+pedra+densidade;
   const bonusPropulsao=r.infusoesAtivas.propulsaoArcana?1.5:0;
   const roving=temOpcional(ficha,'exploradorHabil')&&r.porClasse.patrulheiro?.nivel>=6;
-  const movBarbaro=bar?.nivel>=5&&!ficha.armaduraPesada?3:0;
+  const movBarbaro=bar?.nivel>=5&&!r.defesa.armaduraPesada?3:0;
   const semMovimento=estadoSurpresa(ficha,turno).bloqueada||marcial.efeitos.tumbaLevistus||estado.letargia||marcial.efeitos.miraFirme||marcial.efeitos.miraFirmeGasta;
   const velocidade = semMovimento?0:Math.max(0,ficha.deslocamento+(alacridade?3:0)+alce+batedor+movMonge+movSubclasse+bonusMF+bonusPropulsao+movBarbaro+(roving?1.5:0))*
     (acelerado?2:1)*(ficha.exaustao>=5?0:ficha.exaustao>=2?0.5:1);
@@ -2591,8 +2602,10 @@ function renderResultado() {
     (turno.surtoNota ? '<p>'+escapar(turno.surtoNota)+'</p>' : '')+
     linhas.map(linha => linhaResultado(linha, turno.cura)).join('') +
     notaDoUso(turno) +
-    (turno.cura && !turno.aplicado ? (turno.alvo === 'aliado' ? '<p>Registre a cura do outro alvo na mesa.</p>' :
-      '<p>Recupera ' + Math.min(ficha.pvMax - ficha.pv, total) + ' PV na ficha.</p>') : '') +
+    (turno.cura && !turno.aplicado ? (turno.pocao ?
+      (turno.alvo !== 'aliado' ? '<p>A cura entra nos PV do personagem ao confirmar o turno.</p>' : '') :
+      turno.alvo === 'aliado' ? '<p>Registre a cura do outro alvo na mesa.</p>' :
+        '<p>Recupera ' + Math.min(ficha.pvMax - ficha.pv, total) + ' PV na ficha.</p>') : '') +
     golpes.map((golpe,i) => '<div class="turn-bonus"><h4>Golpe Divino · ' +
       (golpe.economia ? (golpe.economia==='bonus'?'Ação bônus':'Reação') : golpe.velocidade ? 'Ataque de Velocidade' :
         (golpe.surto ? 'Surto · ' : '') + 'Ataque '+(golpe.indice+1)) + '</h4><p>+' + golpe.dano +
@@ -3814,7 +3827,8 @@ $('simular').addEventListener('submit', ev => {
     const noSurto = Boolean(podeUsarSurto());
     const rolado = rolarTurno(ficha, {
       acao, origem, ca: limite($('alvo-ca').value, 1, 40, 16), modo: $('modo').value,
-      bencao: $('bencao').checked, circulo: $('circulo').value, turno, alvo: $('alvo-magico').value,
+      bencao: $('bencao').checked, circulo: $('circulo').value, turno,
+      alvo: acao.startsWith('pocao:') ? $('alvo-pocao').value : $('alvo-magico').value,
       pontos: $('pontos-imposicao').value,
       alvos: $('repelir-alvos').value, resistenciaAlvo: $('repelir-sab').value,ndMortos:$('repelir-nd').disabled?'':$('repelir-nd').value,
       umAtaquePorVez:true, nomeAlvo:$('nome-alvo-arma').value, segundoAlvo:$('nome-alvo-secundario').value,
@@ -4243,7 +4257,9 @@ $('resultado').addEventListener('click', ev => {
           turno.recebidos?.some(l=>l.valor>0&&!l.danoContraOutra&&!l.ataque?.aliado) || turno.reacao?.danoRecebido>0, atacouHostil:$('atacou-hostil-furia').checked,
           emCombate:$('em-combate').checked});
         turno.aplicado = true;
-        $('aviso-turno').textContent = 'Turno confirmado.';
+        $('aviso-turno').textContent = turno.pocao || turno.acaoSurto?.pocao ?
+          'Turno confirmado. Estoque atualizado. PV na ficha: ' + ficha.pv + ' / ' + ficha.pvMax + '.' :
+          'Turno confirmado.';
         salvar();
         renderizar();
         $('reiniciar-turno')?.focus();

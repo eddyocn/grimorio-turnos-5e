@@ -298,6 +298,12 @@ dialog::backdrop { background: #0c0910cc; }
 .coin-total { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .coin-total span { font-size: .88rem; color: var(--muted); }
 .coin-total strong { display: block; color: var(--gold-bright); font-size: 1.2rem; }
+.coin-equivalent { color: var(--gold-bright); font-weight: 700; }
+.coin-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin: 12px 0 0; }
+.coin-summary > div { display: grid; gap: 2px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
+.coin-summary dt { color: var(--muted); font-size: .86rem; }
+.coin-summary dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.equipment-ca { margin-block: 8px; }
 .turn-weapon { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 6px 10px; }
 .turn-weapon .ability-icon { margin-bottom: 4px; }
 .turn-weapon p { grid-column: 2; overflow-wrap: anywhere; }

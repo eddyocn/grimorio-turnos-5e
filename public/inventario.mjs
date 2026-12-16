@@ -22,6 +22,28 @@ export const limiteQuantidade = 9999;
 export const limiteAdicionais = 5;
 export const ladosInventario = [4, 6, 8, 10, 12, 20];
 
+export const armaduras2014 = {
+  acolchoada: { nome: 'Acolchoada', tipo: 'leve', ca: 11 },
+  couro: { nome: 'Couro', tipo: 'leve', ca: 11 },
+  couroBatido: { nome: 'Couro batido', tipo: 'leve', ca: 12 },
+  gibaoPeles: { nome: 'Gibão de peles', tipo: 'media', ca: 12 },
+  camisaMalha: { nome: 'Camisa de malha', tipo: 'media', ca: 13 },
+  brunea: { nome: 'Brunea', tipo: 'media', ca: 14 },
+  peitoral: { nome: 'Peitoral', tipo: 'media', ca: 14 },
+  meiaArmadura: { nome: 'Meia armadura', tipo: 'media', ca: 15 },
+  cotaAneis: { nome: 'Cota de anéis', tipo: 'pesada', ca: 14 },
+  cotaMalha: { nome: 'Cota de malha', tipo: 'pesada', ca: 16 },
+  cotaTalas: { nome: 'Cota de talas', tipo: 'pesada', ca: 17 },
+  placas: { nome: 'Armadura de placas', tipo: 'pesada', ca: 18 },
+};
+
+export const pocoes2014 = {
+  cura: { nome: 'Poção de Cura', dados: 2, fixo: 2 },
+  maior: { nome: 'Poção de Cura Maior', dados: 4, fixo: 4 },
+  superior: { nome: 'Poção de Cura Superior', dados: 8, fixo: 8 },
+  suprema: { nome: 'Poção de Cura Suprema', dados: 10, fixo: 20 },
+};
+
 const idItem = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const atributosDeArma = ['for', 'des', 'con', 'int', 'sab', 'car'];
 const texto = (valor, limite) => typeof valor === 'string' ? valor.trim().slice(0, limite) : '';
@@ -50,6 +72,11 @@ export function normalizarItemInventario(item, armas) {
     id: item.id, nome, categoria, descricao: texto(item.descricao, 2000),
     quantidade, equipado: Boolean(quantidade && categoriasInventario[categoria].equipavel && item.equipado === true),
   };
+  if (categoria === 'consumivel' && Object.hasOwn(pocoes2014, item.pocao)) return { ...ficha, pocao: item.pocao };
+  if (categoria === 'armadura' && Object.hasOwn(armaduras2014, item.protecao?.modelo))
+    return { ...ficha, protecao: { modelo: item.protecao.modelo, bonus: inteiro(item.protecao.bonus, 0, 3) } };
+  if (categoria === 'escudo' && item.protecao?.modelo === 'escudo')
+    return { ...ficha, protecao: { modelo: 'escudo', bonus: inteiro(item.protecao.bonus, 0, 3) } };
   if (categoria !== 'arma') return ficha;
 
   const a = item.arma;
@@ -90,7 +117,25 @@ export function normalizarInventario(dados, armas) {
   const armasEquipadas = itens.filter(item => item.equipado && item.arma);
   const armaAtiva = dados?.armaAtiva === '' ? '' :
     (armasEquipadas.find(item => item.id === dados?.armaAtiva) || armasEquipadas[0])?.id || '';
-  return { itens, moedas: normalizarMoedas(dados?.moedas), armaAtiva };
+  const modoCa = ['auto', 'manual'].includes(dados?.modoCa) ? dados.modoCa :
+    itens.some(item => item.equipado && item.protecao) ? 'auto' : '';
+  return { versao: 2, itens, moedas: normalizarMoedas(dados?.moedas), armaAtiva, modoCa };
+}
+
+export function equipamentoDefensivo(ficha) {
+  if (ficha.inventario?.modoCa !== 'auto') return {
+    automatico: false, usaArmadura: ficha.usaArmadura, usaEscudo: ficha.usaEscudo,
+    armaduraMedia: ficha.armaduraMedia, armaduraPesada: ficha.armaduraPesada, alvoBencao: 'armadura',
+  };
+  const { itens } = ficha.inventario;
+  const armadura = itens.find(item => item.equipado && item.categoria === 'armadura' && item.protecao);
+  const escudo = itens.find(item => item.equipado && item.categoria === 'escudo' && item.protecao);
+  const modelo = armadura && armaduras2014[armadura.protecao.modelo];
+  return {
+    automatico: true, armadura, escudo, modelo, usaArmadura: Boolean(modelo), usaEscudo: Boolean(escudo),
+    armaduraMedia: modelo?.tipo === 'media', armaduraPesada: modelo?.tipo === 'pesada',
+    alvoBencao: armadura && 'arm:' + armadura.id,
+  };
 }
 
 export const armasDoInventario = inventario => inventario?.itens.filter(item => item.equipado && item.arma) || [];

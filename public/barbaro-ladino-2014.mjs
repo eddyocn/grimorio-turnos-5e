@@ -1,6 +1,6 @@
 import { ajustarDefesa } from './dano-magias.mjs';
 import { alvoIgual, nomeAlvo } from './dano-buffs.mjs';
-import { chaveArma } from './inventario.mjs';
+import { chaveArma, equipamentoDefensivo } from './inventario.mjs';
 
 const poder = (nivel,nome,economia,efeito,extra = {}) => ({nivel,nome,economia,efeito,br:true,...extra});
 const passiva = (nivel,nome,efeito) => poder(nivel,nome,'',efeito);
@@ -349,7 +349,7 @@ export function avisoPoderBr(id,p,ficha,turno,{efeitos,recursos,furia,ataques,ac
   if (p.ritual && furia) return 'Não é possível conjurar durante a Fúria.';
   if (p.espinhos && ficha.escolhasBarbaro.espinhos!=='sim') return 'Equipe a armadura com espinhos na ficha.';
   if (p.alvosEfeito && !efeitos[p.alvosEfeito]) return 'Ative a habilidade que afeta o alvo primeiro.';
-  if (id==='disparadaTotem' && ficha.armaduraPesada) return 'A Águia requer que você esteja sem armadura pesada.';
+  if (id==='disparadaTotem' && equipamentoDefensivo(ficha).armaduraPesada) return 'A Águia requer que você esteja sem armadura pesada.';
   if (id==='golpeFrenesi' && !efeitos.frenesi) return 'Escolha Frenesi ao iniciar a Fúria.';
   if (id==='focoFanatico' && efeitos.focoFanatico) return 'O Foco Fanático já foi usado nesta Fúria.';
   if (id==='defesaCauda' && efeitos.formaBesta?.alvo!=='cauda') return 'A Forma da Besta precisa ser Cauda.';

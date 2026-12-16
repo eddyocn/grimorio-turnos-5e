@@ -57,6 +57,14 @@
               <a class="button subtle" data-go="inventario" href="#inventario">Abrir inventário</a>
             </div>
             <dl id="equipamento-ficha" class="equipment-list"></dl>
+            <p id="ca-equipamento-ficha" class="selected-action equipment-ca"></p>
+          </section>
+          <section class="panel" aria-labelledby="titulo-moedas-ficha">
+            <div class="inventory-heading">
+              <h3 id="titulo-moedas-ficha">Moedas</h3>
+              <span id="total-moedas-ficha" class="coin-equivalent"></span>
+            </div>
+            <dl id="moedas-ficha" class="coin-summary"></dl>
           </section>
           <section id="espacos-ficha" class="panel reservas-magicas" aria-labelledby="titulo-espacos-ficha" hidden>
             <div class="panel-title"><h3 id="titulo-espacos-ficha">Espaços de magia</h3></div>
@@ -104,6 +112,8 @@
               <section class="panel" aria-labelledby="titulo-equipados">
                 <div class="inventory-heading"><h3 id="titulo-equipados">Equipado</h3><span data-icon="shield"></span></div>
                 <dl id="equipamento-inventario" class="equipment-list"></dl>
+                <p id="ca-equipamento-inventario" class="selected-action equipment-ca"></p>
+                <label class="check-row"><input id="ativar-ca-inventario" type="checkbox"> Calcular CA pelo equipamento</label>
               </section>
               <section class="panel" aria-labelledby="titulo-moedas">
                 <div class="inventory-heading"><h3 id="titulo-moedas">Moedas</h3><span data-icon="coins"></span></div>
@@ -220,6 +230,7 @@
             <div class="form-field" id="campo-modo"><label for="modo">Rolagem</label><select id="modo" name="modo"><option value="normal">Normal</option><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select></div>
             <div class="form-field" id="campo-circulo" hidden><label for="circulo">Espaço de magia</label><select id="circulo" name="circulo"></select></div>
             <label class="form-field" id="campo-alvo-magico" hidden>Alvo da magia<select id="alvo-magico"><option value="eu">Inclui meu personagem</option><option value="aliado">Só outras criaturas</option></select></label>
+            <label class="form-field" id="campo-alvo-pocao" hidden>Quem recebe a poção<select id="alvo-pocao"><option value="eu">Meu personagem</option><option value="aliado">Outra criatura ao alcance</option></select></label>
             <label class="form-field" id="campo-imposicao" hidden>PV a recuperar<input id="pontos-imposicao" type="number" min="1" max="100" value="5"></label>
             <label class="form-field" id="campo-repelir-nd" hidden>ND dos mortos-vivos (separe com ponto e vírgula)<input id="repelir-nd" placeholder="Ex. 0,5; 2"></label>
             <label class="form-field" id="campo-repelir-alvos" hidden>Quantidade de alvos elegíveis<input id="repelir-alvos" type="number" min="1" max="30" value="1"></label>
@@ -458,7 +469,7 @@
         <div class="edit-grid">
           <label class="form-field wide">Arma da ficha<select name="arma" id="armas"></select><small>Usada quando nenhuma arma do inventário estiver selecionada.</small></label>
           <label class="form-field">Bônus mágico da arma da ficha<input name="bonusArma" type="number" min="0" max="3" required></label>
-          <label class="form-field">CA base<input name="ca" type="number" min="1" max="40" required></label>
+          <label class="form-field">CA base manual<input name="ca" type="number" min="1" max="40" required><small>Usada quando a CA automática do Inventário estiver desligada.</small></label>
           <label class="form-field">PV atuais<input name="pv" type="number" min="0" max="999" required></label>
           <label class="form-field">PV máximos<input name="pvMax" type="number" min="1" max="999" required></label>
           <label class="form-field">PV temporários<input name="pvTemp" type="number" min="0" max="999"></label>
@@ -565,6 +576,17 @@
             <button class="button subtle" id="adicionar-dano-item" type="button">Adicionar dano</button>
           </div>
           <div id="danos-item" class="inventory-extra-fields"></div>
+        </fieldset>
+        <fieldset id="campos-item-protecao" class="inventory-fieldset" hidden>
+          <legend>Classe de Armadura</legend>
+          <div class="inventory-editor-fields">
+            <label class="form-field">Modelo de proteção<select id="item-modelo-protecao" name="protecao"></select></label>
+            <label class="form-field">Bônus mágico à CA<input id="item-bonus-ca" name="bonusCa" type="number" min="0" max="3" inputmode="numeric" required></label>
+          </div>
+        </fieldset>
+        <fieldset id="campos-item-pocao" class="inventory-fieldset" hidden>
+          <legend>Uso no Simulador</legend>
+          <label class="form-field">Tipo de poção<select id="item-modelo-pocao" name="pocao"></select></label>
         </fieldset>
         <label id="campo-item-equipado" class="check-row"><input name="equipado" type="checkbox"> Equipar item</label>
         <p id="aviso-edicao-item" class="selected-action" hidden></p>

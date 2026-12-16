@@ -520,9 +520,10 @@ export function resolverPoderCB(ctx){
       return {...uso,linhas:[dano(nome,escolha,qtd*lados,op.defesaHabilidade,'Ira Destrutiva · '+qtd+'d'+lados+' maximizados')]};
     }
     case 'bencaoForja':
-      if(escolha==='arma'&&(ficha.bonusArma||r.arma.desarmado)||escolha==='armadura'&&!ficha.usaArmadura)
+      if(escolha==='arma'&&(ficha.bonusArma||r.arma.desarmado)||
+        escolha==='armadura'&&(!r.defesa.usaArmadura||r.defesa.armadura?.protecao.bonus))
         throw Error('Equipe uma arma comum ou uma armadura comum para a bênção.');
-      return set(id,escolha==='arma'?'arma:'+chaveArma(ficha):escolha);
+      return set(id,escolha==='arma'?'arma:'+chaveArma(ficha):r.defesa.alvoBencao);
     case 'bencaoArtesao':
       if(valor<1||valor>100) throw Error('Informe um valor de 1 a 100 peças de ouro.');
       return {...uso,nota:'Bênção do Artesão · '+nome+' criado com '+valor+' PO em metal.'};

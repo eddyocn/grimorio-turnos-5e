@@ -1,5 +1,6 @@
 import { ajustarDefesa } from './dano-magias.mjs';
 import { alvoIgual, nomeAlvo } from './dano-buffs.mjs';
+import { equipamentoDefensivo } from './inventario.mjs';
 
 const p = (nivel,nome,economia,efeito,dados={})=>({nivel,nome,economia,efeito,mf:true,...dados});
 const info = (nivel,nome,efeito)=>p(nivel,nome,'',efeito);
@@ -319,7 +320,10 @@ export function avisoPoderMF(id,p,ctx) {
   const {ficha,r,efeitos,sp,turno,recursos}=ctx;
   if(p.sp && sp<p.sp) return 'Faltam pontos de feitiçaria.';
   if(id==='projetarBarreira'&&!efeitos.barreiraArcana?.dado) return 'A barreira precisa ter PV para ser projetada.';
-  if(id==='cancaoLamina' && (ficha.armaduraPesada||ficha.armaduraMedia||ficha.usaEscudo)) return 'Remova o escudo e a armadura média ou pesada.';
+  if (id==='cancaoLamina') {
+    const defesa = equipamentoDefensivo(ficha);
+    if (defesa.armaduraPesada || defesa.armaduraMedia || defesa.usaEscudo) return 'Remova o escudo e a armadura média ou pesada.';
+  }
   if(id==='cancaoLamina' && efeitos.cancaoLamina) return 'A Canção da Lâmina já está ativa.';
   if(id==='manifestarMente' && efeitos.manifestarMente) return 'A mente já está manifestada.';
   if(id==='recuperacaoSobrenatural' && ficha.pv*2>=ficha.pvMax) return 'Você precisa ter menos de metade dos PV.';

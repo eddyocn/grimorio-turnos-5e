@@ -1,6 +1,7 @@
 import { estilos, juramentos, progressaoPaladino, truquesClerigo } from './paladino-2014.mjs';
 import { normalizarDiario } from './diario.mjs';
-import { armaAlternativa, baseArma, bonusArmaFicha, chaveArma, itemEmpunhado, normalizarInventario, perfilArma } from './inventario.mjs';
+import { armaAlternativa, baseArma, bonusArmaFicha, chaveArma, equipamentoDefensivo, itemEmpunhado,
+  normalizarInventario, perfilArma, pocoes2014 } from './inventario.mjs';
 import { magiasSrd2014 } from './compendio-srd.mjs';
 import { aliasMagias2024, classesSrd2014 } from './classes-2014.mjs';
 import { classeArtifice, nomesMagiasArtifice, referenciasMagiasArtifice } from './artifice-2014.mjs';
@@ -576,6 +577,28 @@ function calcularClasse(item, ficha, mods, prof) {
   };
 }
 
+function calcularBaseDaCA(ficha, defesa, mods, composicao, draconica, armaduraArcana) {
+  const formulas = [];
+  if (defesa.automatico && defesa.modelo) {
+    const { tipo, ca, nome } = defesa.modelo;
+    const destreza = tipo === 'pesada' ? 0 : tipo === 'media' ? Math.min(2, mods.des) : mods.des;
+    formulas.push({ valor: ca + destreza + defesa.armadura.protecao.bonus, nome });
+  } else if (defesa.automatico) {
+    formulas.push({ valor: 10 + mods.des, nome: 'Sem armadura' });
+    const classe = composicao.find(({ classe }) => classe === 'barbaro' || classe === 'monge')?.classe;
+    if (classe === 'barbaro' || classe === 'monge' && !defesa.usaEscudo) {
+      formulas.push({ valor: 10 + mods.des + (classe === 'barbaro' ? mods.con : mods.sab), nome: 'Defesa sem Armadura' });
+    }
+  } else {
+    formulas.push({ valor: ficha.ca, nome: 'CA informada na ficha' });
+  }
+  if (!defesa.usaArmadura && draconica) formulas.push({ valor: 13 + mods.des, nome: 'Resiliência Dracônica' });
+  if (armaduraArcana) formulas.push({ valor: 13 + mods.des, nome: 'Armadura Arcana' });
+  const melhor = formulas.reduce((a, b) => b.valor > a.valor ? b : a);
+  const escudo = defesa.escudo ? 2 + defesa.escudo.protecao.bonus : 0;
+  return { base: melhor.valor + escudo, formula: melhor.nome, bonusEscudo: escudo };
+}
+
 export function calcular(ficha) {
   const composicao = classesDaFicha(ficha);
   const nivelTotal = composicao.reduce((soma, item) => soma + item.nivel, 0);
@@ -599,16 +622,19 @@ export function calcular(ficha) {
   const feitos=ficha.recursos.subclasses?.efeitos;
   const forja=c?.subclasseId==='dominio-da-forja';
   const efeitosMagicos=ficha.recursos.efeitos;
-  const temArmaduraArcana=!ficha.usaArmadura&&efeitosMagicos.some(e=>e.id==='srd14-mage-armor'&&e.usoPessoal===true);
+  const defesa = equipamentoDefensivo(ficha);
+  const temArmaduraArcana=!defesa.usaArmadura&&efeitosMagicos.some(e=>e.id==='srd14-mage-armor'&&e.usoPessoal===true);
   const temEscudoArcano=efeitosMagicos.some(e=>e.id==='escudo'&&e.usoPessoal===true);
+  const caBase = calcularBaseDaCA(ficha, defesa, mods, composicao,
+    porClasse.feiticeiro?.subclasseId === 'draconic-sorcery', temArmaduraArcana);
   const reagentesMax = porClasse.artifice?.reagentesMax || 0;
   const armaBase = perfilArma(ficha, armas);
   const chave = chaveArma(ficha);
   const bonusEquipamento = bonusArmaFicha(ficha);
   let arma = armaBase.desarmado && estilosAtivos.has('desarmadoEstilo') ?
-    {...armaBase,dado:ficha.usaEscudo?6:8} : armaBase;
+    {...armaBase,dado:defesa.usaEscudo?6:8} : armaBase;
   const m = porClasse.monge;
-  const armaMarcialMonge = m && !ficha.usaArmadura && !ficha.usaEscudo && armaDeMonge(arma,ficha);
+  const armaMarcialMonge = m && !defesa.usaArmadura && !defesa.usaEscudo && armaDeMonge(arma,ficha);
   if(armaMarcialMonge && (arma.dados||1)===1 && dadoMarcial2014(m.nivel)>arma.dado)
     arma={...arma,dado:dadoMarcial2014(m.nivel)};
   const atributoOriginal = arma.atributoFixo ||
@@ -686,18 +712,20 @@ export function calcular(ficha) {
     dadoDano: arma.dado ? (arma.dados || 1) + 'd' + arma.dado : '1',
     odio:idPal === 'quebrador-de-juramento' && nivelPaladino >= 7 ? Math.max(1,mods.car) : 0,
     aura: nivelPaladino >= 6 ? Math.max(1, mods.car) : null,
+    defesa: { ...defesa, ...caBase },
     armadura: dadosAtivosDBA(feitos||{})?.ca ?? (itensInfundidos.reduce((total,i)=>total+
-      (i.semArmadura&&(ficha.usaArmadura||ficha.usaEscudo)?0:i.ca||0),0)+
-      (infusoesAtivas.defesaAprimorada?.bonus||0)+Math.max(ficha.ca,temArmaduraArcana?13+mods.des:0,porClasse.feiticeiro?.subclasseId==='draconic-sorcery'&&!ficha.usaArmadura?13+mods.des:0) +
-      (forja?Number(ficha.usaArmadura&&feitos?.bencaoForja?.alvo==='armadura')+Number(ficha.armaduraPesada&&c.nivel>=6):0) +
+      (i.semArmadura&&(defesa.usaArmadura||defesa.usaEscudo)?0:i.ca||0),0)+
+      (infusoesAtivas.defesaAprimorada?.bonus||0)+caBase.base +
+      (forja?Number(Boolean(defesa.usaArmadura&&defesa.alvoBencao&&feitos?.bencaoForja?.alvo===defesa.alvoBencao))+
+        Number(defesa.armaduraPesada&&c.nivel>=6):0) +
       (feitos?.floreioCA?.dado||0)+Number(Boolean(feitos?.contoViajante&&ficha.pvTemp))+
       (c?.subclasseId==='twilight-domain'&&c.nivel>=17&&feitos?.santuarioCrepusculo?2:0) +
-      Number(estilosAtivos.has('defesa') && ficha.usaArmadura) + (velocidadePessoal(recursos) ? 2 : 0) +
+      Number(estilosAtivos.has('defesa') && defesa.usaArmadura) + (velocidadePessoal(recursos) ? 2 : 0) +
       Number(recursos.furiaRodadas>0 && recursos.subclasses?.efeitos.surtoSelvagem?.dado===6) +
       (recursos.subclasses?.efeitos.apararKensei?.alvo===chave?2:0) +
       (recursos.subclasses?.efeitos.despertarAstral?2:0) +
       (recursos.subclasses?.efeitos.coberturaEnxame?2:0) +
-      (recursos.subclasses?.efeitos.cancaoLamina&&!ficha.usaEscudo&&!ficha.armaduraMedia&&!ficha.armaduraPesada?Math.max(1,mods.int):0) +
+      (recursos.subclasses?.efeitos.cancaoLamina&&!defesa.usaEscudo&&!defesa.armaduraMedia&&!defesa.armaduraPesada?Math.max(1,mods.int):0) +
       (recursos.subclasses?.efeitos.surtoEscudo?2:0) +
       (porClasse.mago?.subclasseId==='mago-de-guerra'&&porClasse.mago.nivel>=10&&(recursos.concentracao||feitos?.inimigoMarcadoTasha)?2:0) +
       (recursos.subclasses?.efeitos.baluarteForca ? 2 : 0) + (recursos.subclasses?.efeitos.trocaTatica?.dado || 0) +
@@ -760,6 +788,31 @@ export function tipoDeConjuracao(magia) {
 }
 
 const acoesPrincipais = turno => [turno, turno?.acaoSurto].filter(Boolean);
+const pocoesUsadas = turno => acoesPrincipais(turno).flatMap(acao => acao.pocao ? [acao.pocao] : []);
+
+export function pocoesDisponiveis(ficha, turno) {
+  const usadas = turno?.aplicado ? [] : pocoesUsadas(turno);
+  return (ficha.inventario?.itens || []).flatMap(item => {
+    if (!item.pocao) return [];
+    const disponiveis = item.quantidade - usadas.filter(uso => uso.id === item.id).length;
+    return disponiveis > 0 ? [{ ...item, disponiveis }] : [];
+  });
+}
+
+function consumirPocoes(inventario, turno) {
+  const usadas = pocoesUsadas(turno);
+  if (!usadas.length) return inventario;
+  for (const uso of usadas) {
+    const item = inventario.itens.find(item => item.id === uso.id);
+    if (!item || item.pocao !== uso.modelo || item.quantidade < usadas.filter(p => p.id === uso.id).length)
+      throw Error('A poção mudou ou está sem estoque. Recomece a prévia para usar o estoque atual.');
+  }
+  return { ...inventario, itens: inventario.itens.map(item => {
+    const quantidade = usadas.filter(p => p.id === item.id).length;
+    return quantidade ? { ...item, quantidade: item.quantidade - quantidade } : item;
+  }) };
+}
+
 const usosDoTurno = turno => [...acoesPrincipais(turno), turno?.bonus, turno?.reacao].filter(Boolean);
 const ataquesDoTurno = turno => [...usosDoTurno(turno), turno?.velocidade].flatMap(uso => uso?.linhas || []);
 const somaDosUsos = (turno, campo) => usosDoTurno(turno).reduce((soma, uso) => soma + (Number(uso[campo]) || 0), 0);
@@ -1340,7 +1393,7 @@ export function acoesDeSubclasse(ficha,turno,economia) {
         }
         break;
       }
-      case 'estiloProtecao': if (!ficha.usaEscudo) aviso = 'Empunhe um escudo para usar Proteção.'; break;
+      case 'estiloProtecao': if (!regras.defesa.usaEscudo) aviso = 'Empunhe um escudo para usar Proteção.'; break;
       case 'segundaArma':
         if (ficha.usaArmaSozinha || !acoesPrincipais(turno).some(a=>idsDeAcaoQueAtacam.has(a.acao) && a.linhas.some(l=>typeof l.acerto==='boolean'))) {
           aviso = 'Empunhe duas armas leves e faça um ataque com a primeira na ação Atacar.';
@@ -1521,7 +1574,7 @@ function executarPoderDeSubclasse(ficha,economia,opcoes,rng) {
   if(poder.invocacaoCombate){
     const magia=magias.find(m=>m.original===poder.invocacaoCombate);
     if(!magia) throw Error('Magia indisponível no compêndio.');
-    if(magia.original==='Mage Armor'&&ficha.usaArmadura) throw Error('Armadura Arcana exige um alvo sem armadura.');
+    if(magia.original==='Mage Armor'&&regras.defesa.usaArmadura) throw Error('Armadura Arcana exige um alvo sem armadura.');
     if(poder.tempo&&!opcoes.completouTempo) throw Error('Confirme que concluiu o tempo de conjuração.');
     if(poder.slotDePacto) (uso.gastosSubclasse??=[]).push(poder.recurso);
     if(poder.carceri){
@@ -2507,7 +2560,7 @@ export function calcularDanoRecebido(ficha,turno,opcoes,rng=Math.random) {
     subclasses.campeaoExaltado && fisico && opcoes.origem==='arma-comum' && 'Campeão Exaltado',
     gue==='psi-warrior' && regras.nivelGuerreiro>=10 && tipo==='psíquico' && 'Mente Protegida',
     (fisico && subclasses['runa-colina'] || tipo==='de veneno' && ficha.escolhasMarciais.runas?.includes('colina')) && 'Runa da Colina',
-    fisico && !ficha.armaduraPesada && efeitosDoTurno(ficha,turno).furiaRodadas && 'Fúria',
+    fisico && !regras.defesa.armaduraPesada && efeitosDoTurno(ficha,turno).furiaRodadas && 'Fúria',
     danoContraOutra&&ataqueInformado&&subclasses.protetoresAncestrais&&alvoIgual(subclasses.protetoresAncestrais.alvo,fonte)&&'Protetores Ancestrais',
     emFuria && bar?.subclasseId==='caminho-do-guerreiro-totemico' && ficha.escolhasBarbaro.totem==='urso' && tipo!=='psíquico' && 'Totem do Urso',
     bar?.subclasseId==='arauto-da-tempestade' && bar.nivel>=6 && tipo===tempestade[ficha.escolhasBarbaro.ambiente] && 'Alma da Tempestade',
@@ -2529,7 +2582,7 @@ export function calcularDanoRecebido(ficha,turno,opcoes,rng=Math.random) {
     subclasses.luaCrescenteResiste&&'Fenômeno Lunar',
     c?.subclasseId==='dominio-da-forja'&&c.nivel>=6&&tipo==='de fogo'&&'Alma da Forja',
     c?.nivel>=17&&fisico&&opcoes.origem==='arma-comum'&&(
-      c.subclasseId==='guerra'?'Avatar da Batalha':c.subclasseId==='dominio-da-forja'&&ficha.armaduraPesada?'Santo da Forja e do Fogo':'')
+      c.subclasseId==='guerra'?'Avatar da Batalha':c.subclasseId==='dominio-da-forja'&&regras.defesa.armaduraPesada?'Santo da Forja e do Fogo':'')
   ].filter(Boolean);
   const purezaCorpo=monge?.nivel>=10&&tipo==='de veneno';
   if(purezaCorpo) fontes.push('Pureza Corporal · Imunidade a veneno');
@@ -2693,7 +2746,7 @@ export function rolarTestePessoal(ficha,turno,opcoes,rng=Math.random) {
     }
   }
   if (opcoes.tipo!=='iniciativa') {
-    if (emFuria && !ficha.armaduraPesada && atributo==='for') vantagem = true;
+    if (emFuria && !r.defesa.armaduraPesada && atributo==='for') vantagem = true;
     if (efeitos.gigante && atributo==='for') vantagem=true;
     if (efeitos['runa-gelo'] && ['for','con'].includes(atributo)) {mod+=2; fontes.push('Runa de Gelo');}
   }
@@ -3019,6 +3072,7 @@ export function aplicarTurno(ficha, turno, rng = Math.random) {
   const bonus = turno.bonus;
   const golpes = turno.golpes || [];
   if (turno.aplicado) throw Error('Este turno já foi confirmado.');
+  const inventario = consumirPocoes(ficha.inventario, turno);
   if(estadoSurpresa(ficha,turno).bloqueada&&(turno.acao||turno.reacao||turno.bonus||turno.velocidade||turno.surtoAtivado||turno.moveuPersonagem))
     throw Error('Um turno surpreso não permite essas ações.');
   if (bonus?.id==='sub:golpeInspirador' && !golpes.some(g=>g.dano>0)) throw Error('Golpe Inspirador precisa de um Golpe Divino.');
@@ -3148,7 +3202,8 @@ export function aplicarTurno(ficha, turno, rng = Math.random) {
   const recuperaUmPacto=registrosMarciais(turno).some(u=>u.recuperaUmPacto);
   delete recursos.subclasses.usos.infusoesAlma;
   return normalizar({ ...(recursos.armaConvocada ? armaAlternativa(ficha, recursos.armaConvocada) : ficha),
-    recursos, gastos, escolhasDBA:{...ficha.escolhasDBA,infusoes,itensInfundidos},pactoGasto:recuperarPacto?0:Math.max(0,ficha.pactoGasto+pacto-Number(recuperaUmPacto)),
+    recursos, gastos, inventario: recursos.armaConvocada ? { ...inventario, armaAtiva: '' } : inventario,
+    escolhasDBA:{...ficha.escolhasDBA,infusoes,itensInfundidos},pactoGasto:recuperarPacto?0:Math.max(0,ficha.pactoGasto+pacto-Number(recuperaUmPacto)),
     exaustao:ficha.exaustao+Number(!!antesFuria && !recursos.furiaRodadas && !!frenesi)+
       registrosMarciais(turno).reduce((total,uso)=>total+(uso.exaustaoMF||0),0),
     pvTemp:!recursos.furiaRodadas&&tempEspinhos&&vida.temp<=tempEspinhos.dado?0:vida.temp,pv:vida.pv,
@@ -4120,7 +4175,7 @@ export function rolarBonus(ficha, opcoes, rng = Math.random) {
     const deslocamento=movimentoTasha?Math.max(0,Math.min(300,Number(opcoes.deslocamentoConfirmadoTasha)||0))/2:0;
     const pulo=deslocamento ? 'Bote Instintivo · Pode se mover até '+deslocamento.toLocaleString('pt-BR')+' m com esta ação bônus.' : '';
     return { id, ...efeitos, abriuSurpresa, nota:[abriuSurpresa?'Instinto Selvagem · A Fúria libera o restante do turno.':'',habilidadesTurno[id].efeito, efeitos.nota,pulo,
-      iniciar && ficha.armaduraPesada ? 'A armadura pesada impede os benefícios básicos da Fúria.' : ''].filter(Boolean).join(' ') };
+      iniciar && regras.defesa.armaduraPesada ? 'A armadura pesada impede os benefícios básicos da Fúria.' : ''].filter(Boolean).join(' ') };
   }
   if (id.startsWith('acelerada:') || id.startsWith('anciao:') || id.startsWith('selvagem:') || id.startsWith('lei:')) {
     const anciao = id.startsWith('anciao:');
@@ -4526,7 +4581,7 @@ export function rolarProximoAtaque(ficha, turno, opcoes = {}, rng = Math.random)
   const afiar = !sombria&&!armaMP&&!usaEspecial&&efeitosMarc.afiarKensei?.alvo===chaveArma(ficha) ? efeitosMarc.afiarKensei.dado:0;
   const bonus = regras.acerto + (!sombria && regras.podeArmaSagrada && estado.armaSagrada ? regras.bonusSagrada : 0) + fixo + troca + afiar;
   const flecha = tem('Lightning Arrow');
-  const furia = estado.furiaRodadas && !ficha.armaduraPesada &&
+  const furia = estado.furiaRodadas && !regras.defesa.armaduraPesada &&
     (ataque.corpo || bar?.subclasseId==='caminho-do-gigante' && config.arremesso) &&
     regras.atributoArma === 'for' && !podeTrocar ? regras.danoFuria : 0;
   const odio = ataque.corpo && ficha.pv>0 ? regras.odio : 0;
@@ -4938,6 +4993,18 @@ export function rolarTurno(ficha, opcoes, rng = Math.random) {
       anterior.acaoSurto || anterior.linhas.length < anterior.totalAtaques : anterior?.acao)) throw Error('A ação já foi usada ou está indisponível.');
   const dado = lados => 1 + Math.floor(rng() * lados);
   const execucao = { linhas: [], gasto: 0, cura: false, acao: opcoes.acao };
+  if (opcoes.acao.startsWith('pocao:')) {
+    const item = pocoesDisponiveis(ficha, anterior).find(item => 'pocao:' + item.id === opcoes.acao);
+    if (!item) throw Error('Não há outra unidade desta poção no inventário.');
+    const modelo = pocoes2014[item.pocao];
+    const rolados = dados(modelo.dados, 4, rng);
+    const valor = somar(rolados) + modelo.fixo;
+    const alvo = opcoes.alvo === 'aliado' ? 'aliado' : 'eu';
+    return { ...execucao, cura: true, alvo, pocao: { id: item.id, modelo: item.pocao },
+      nota: (alvo === 'aliado' ? 'Aplique a cura na outra criatura. ' : '') +
+        'O inventário desconta uma unidade ao confirmar o turno.',
+      linhas: [{ nome: item.nome, valor, detalhe: modelo.dados + 'd4 [' + rolados.join(', ') + '] + ' + modelo.fixo }] };
+  }
   const substituiMP=['sub:soproMonge','sub:cederPrimal','sub:truqueLamina'].includes(opcoes.acao);
   if (opcoes.acao.startsWith('sub:') && !substituiMP) return {...execucao,...executarPoderDeSubclasse(ficha,'acao',opcoes,rng)};
   if (opcoes.acao.startsWith('efeito:')) return { ...execucao, ...rolarDanoAtivo(ficha, opcoes.turno, opcoes.acao, opcoes, 'acao', rng) };

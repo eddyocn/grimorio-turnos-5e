@@ -4,7 +4,7 @@ import { temOpcional } from './opcionais-tasha-2014.mjs';
 import { marcaCombate } from './combate-subclasses-2014.mjs';
 import { alvoIgual, nomeAlvo } from './dano-buffs.mjs';
 import { ghiDanoCompartilhado } from './magias-companheiros-2014.mjs';
-import { bonusArmaFicha, chaveArma } from './inventario.mjs';
+import { bonusArmaFicha, chaveArma, equipamentoDefensivo } from './inventario.mjs';
 
 const p = (nivel,nome,economia,efeito,extra={})=>({nivel,nome,economia,efeito,mp:true,...extra});
 const nota = (nivel,nome,efeito)=>p(nivel,nome,'',efeito);
@@ -322,7 +322,8 @@ export function avisoPoderMP(id,p,{regras,ficha,turno,acoes,ataques,efeitos,recu
     if (!ultimo?.ataqueConfig || ultimo.ataqueConfig.truque || ultimo.linhas.length<ultimo.totalAtaques)
       return 'Conclua a ação Atacar primeiro.';
     if (id==='raiosSolares' && !ultimo.linhas.some(l=>l.raioSolar)) return 'Use um Raio Solar na ação Atacar primeiro.';
-    if (id==='arteMarcial' && (!ultimo.linhas.some(l=>l.armaMonge) || ficha.usaArmadura || ficha.usaEscudo))
+    const defesa = equipamentoDefensivo(ficha);
+    if (id==='arteMarcial' && (!ultimo.linhas.some(l=>l.armaMonge) || defesa.usaArmadura || defesa.usaEscudo))
       return 'O golpe de Artes Marciais exige ataque com arma de monge ou desarmado, sem armadura nem escudo.';
     if (turno?.poderDepoisDaAcao && id!=='arteMarcial') return 'Use este efeito imediatamente depois da ação Atacar.';
   }
@@ -695,7 +696,7 @@ export function prepararArmaMP(ficha,regras,efeitos,config,sombria) {
   const astral=escolha==='astral';
   if(solar && monge.subclasseId!=='alma-solar') throw Error('Raios Solares exigem o Caminho da Alma Solar.');
   if(astral && !(efeitos.bracosAstrais||efeitos.despertarAstral)) throw Error('Manifeste os Braços do Eu Astral primeiro.');
-  const artes=!ficha.usaArmadura&&!ficha.usaEscudo;
+  const artes=!regras.defesa.usaArmadura&&!regras.defesa.usaEscudo;
   const elemento=monge.subclasseId==='way-of-the-ascendant-dragon'&&tipoValido(config.elementoGolpeMP)?config.elementoGolpeMP:'';
   const atributo=solar?'des':astral&&!config.usarForca&&regras.mods.sab>=Math.max(regras.mods.for,artes?regras.mods.des:-Infinity)?
     'sab':!config.usarForca&&artes&&regras.mods.des>regras.mods.for?'des':'for';

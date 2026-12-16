@@ -10,7 +10,8 @@ const permiteEdicao = " AND (? = 1 OR COALESCE(json_array_length(dados, '$.multi
   " AND (? = 1 OR COALESCE(json_array_length(dados, '$.diario'), 0) = 0)" +
   " AND (? = 1 OR json_type(dados, '$.livrosFicha') IS NOT 'array')" +
   " AND (? = 1 OR (COALESCE(json_array_length(dados, '$.inventario.itens'), 0) = 0" +
-  " AND NOT EXISTS (SELECT 1 FROM json_each(dados, '$.inventario.moedas') WHERE value > 0)))";
+  " AND NOT EXISTS (SELECT 1 FROM json_each(dados, '$.inventario.moedas') WHERE value > 0)))" +
+  " AND (? = 1 OR COALESCE(json_extract(dados, '$.inventario.versao'), 0) < 2)";
 type Linha = { id: string; revisao: string; dados: string };
 
 function resposta(body: unknown, status = 200) {
@@ -65,6 +66,7 @@ async function gravar(request: Request) {
   const temInventarioNoFormato = Number(Array.isArray(inventario?.itens) &&
     typeof inventario.armaAtiva === "string" && inventario.moedas &&
     typeof inventario.moedas === "object" && !Array.isArray(inventario.moedas));
+  const temEquipamentoAtual = Number(temInventarioNoFormato === 1 && inventario.versao === 2);
   if (id !== "principal") {
     if (criando && body.revisao === null) {
       const resultado = await DB.prepare("INSERT INTO personagens (dono, id, revisao, dados) VALUES (?, ?, ?, ?) ON CONFLICT(dono, id) DO NOTHING")
@@ -75,7 +77,7 @@ async function gravar(request: Request) {
       if (existente?.dados === dados) return resposta({ revisao: existente.revisao });
     } else if (!criando && typeof body.revisao === "string") {
       const resultado = await DB.prepare("UPDATE personagens SET revisao = ?, dados = ? WHERE dono = ? AND id = ? AND revisao = ?" + permiteEdicao)
-        .bind(revisao, dados, dono, id, body.revisao, temMulticlasseNoFormato, usaEdicao2014, temDiarioNoFormato, temLivrosNoFormato, temInventarioNoFormato).run();
+        .bind(revisao, dados, dono, id, body.revisao, temMulticlasseNoFormato, usaEdicao2014, temDiarioNoFormato, temLivrosNoFormato, temInventarioNoFormato, temEquipamentoAtual).run();
       if (resultado.meta.changes) return resposta({ revisao });
     }
     return resposta({ erro: "A ficha foi alterada em outro dispositivo." }, 409);
@@ -84,7 +86,7 @@ async function gravar(request: Request) {
     ? DB.prepare("INSERT INTO fichas (dono, revisao, dados) VALUES (?, ?, ?) ON CONFLICT(dono) DO NOTHING")
       .bind(dono, revisao, dados)
     : DB.prepare("UPDATE fichas SET revisao = ?, dados = ? WHERE dono = ? AND revisao = ?" + permiteEdicao)
-      .bind(revisao, dados, dono, body.revisao, temMulticlasseNoFormato, usaEdicao2014, temDiarioNoFormato, temLivrosNoFormato, temInventarioNoFormato);
+      .bind(revisao, dados, dono, body.revisao, temMulticlasseNoFormato, usaEdicao2014, temDiarioNoFormato, temLivrosNoFormato, temInventarioNoFormato, temEquipamentoAtual);
   const resultado = await gravacao.run();
   if (!resultado.meta.changes) return resposta({ erro: "A ficha foi alterada em outro dispositivo." }, 409);
   return resposta({ revisao });

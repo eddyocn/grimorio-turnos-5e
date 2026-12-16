@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { armas, calcular, normalizar, rolarTurno } from '../public/regras.mjs';
+import { aplicarTurno, armas, calcular, normalizar, pocoesDisponiveis, rolarTurno } from '../public/regras.mjs';
 import { chaveArma, mudarEquipamento, normalizarInventario, totalEmOuro } from '../public/inventario.mjs';
 
 const espada = {
@@ -27,7 +27,9 @@ const atacar = (ficha, rng, defesas = {}) => rolarTurno(ficha, { acao: 'arma', c
 
 test('fichas antigas começam com uma mochila vazia e mantêm a arma da ficha', () => {
   const ficha = normalizar(fichas);
-  assert.deepEqual(ficha.inventario, { itens: [], moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, armaAtiva: '' });
+  assert.deepEqual(ficha.inventario, {
+    versao: 2, itens: [], moedas: { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 }, armaAtiva: '', modoCa: '',
+  });
   assert.equal(calcular(ficha).arma.nome, 'Espada longa');
   assert.equal(calcular(ficha).acerto, 8);
 });
@@ -69,4 +71,84 @@ test('quantidade, moedas e equipamento são normalizados sem duplicar itens', ()
   assert.equal(dados.itens[2].equipado, false);
   assert.equal(totalEmOuro(dados.moedas), 20.75);
   assert.deepEqual(normalizarInventario(dados, armas), dados);
+});
+
+function protecao(modelo, bonus = 0) {
+  const escudo = modelo === 'escudo';
+  return {
+    id: escudo ? espada.id : arco.id, nome: modelo, categoria: escudo ? 'escudo' : 'armadura',
+    quantidade: 1, equipado: true, protecao: { modelo, bonus },
+  };
+}
+
+test('CA de armaduras leves, médias e pesadas aplica os limites de 2014', () => {
+  const fichaCa = (modelo, des) => normalizar({ ...fichas, ca: 25, des,
+    inventario: { itens: [protecao(modelo), protecao('escudo', 1)] } });
+  assert.equal(calcular(fichaCa('couroBatido', 20)).armadura, 20);
+  assert.equal(calcular(fichaCa('meiaArmadura', 20)).armadura, 20);
+  assert.equal(calcular(fichaCa('peitoral', 8)).armadura, 16);
+  assert.equal(calcular(fichaCa('placas', 8)).armadura, 21);
+  assert.equal(calcular(fichaCa('placas', 20)).armadura, 21);
+  const ficha = fichaCa('cotaMalha', 16);
+  const semArmadura = normalizar({ ...ficha,
+    inventario: mudarEquipamento(ficha.inventario, ficha.inventario.itens[0], false) });
+  assert.equal(calcular(semArmadura).armadura, 16);
+  assert.equal(calcular(semArmadura).defesa.usaArmadura, false);
+  const manual = normalizar({ ...ficha, inventario: { ...ficha.inventario, modoCa: 'manual' } });
+  assert.equal(calcular(manual).armadura, 25);
+});
+
+test('defesa sem armadura usa a fórmula aplicável e soma o escudo uma vez', () => {
+  const inventario = { itens: [protecao('escudo')] };
+  const barbaro = normalizar({ classe: 'barbaro', nivel: 5, des: 16, con: 18, inventario, ca: 30 });
+  assert.equal(calcular(barbaro).armadura, 19);
+  const monge = normalizar({ classe: 'monge', nivel: 5, des: 16, sab: 18, inventario, ca: 30 });
+  assert.equal(calcular(monge).armadura, 15);
+  const mongeSemEscudo = normalizar({ ...monge, inventario: mudarEquipamento(monge.inventario, monge.inventario.itens[0], false) });
+  assert.equal(calcular(mongeSemEscudo).armadura, 17);
+  const armaduraArcana = normalizar({ ...barbaro, classe: 'mago', recursos: {
+    ...barbaro.recursos, efeitos: [{ id: 'srd14-mage-armor', rodadas: null, usoPessoal: true }],
+  } });
+  assert.equal(calcular(armaduraArcana).armadura, 18);
+});
+
+const pocao = { id: espada.id, nome: 'Frasco vermelho', categoria: 'consumivel', quantidade: 1, pocao: 'cura' };
+const beber = (ficha, opcoes = {}) => rolarTurno(ficha, { acao: 'pocao:' + pocao.id, ...opcoes }, () => 0.5);
+
+test('as quatro poções de 2014 gastam a ação e recuperam PV até o máximo ao confirmar', () => {
+  for (const [tipo, valor] of [['cura', 8], ['maior', 16], ['superior', 32], ['suprema', 50]]) {
+    const ficha = normalizar({ ...fichas, pv: 26, pvMax: 30, inventario: { itens: [{ ...pocao, pocao: tipo }] } });
+    const previa = beber(ficha);
+    assert.equal(previa.linhas[0].valor, valor);
+    assert.equal(ficha.inventario.itens[0].quantidade, 1);
+    assert.equal(ficha.pv, 26);
+    assert.equal(pocoesDisponiveis(ficha, previa).length, 0);
+    assert.throws(() => beber(ficha, { turno: previa }), /ação já foi usada/);
+    const salva = aplicarTurno(ficha, previa);
+    assert.equal(salva.pv, 30);
+    assert.equal(salva.inventario.itens[0].quantidade, 0);
+    assert.deepEqual(salva.gastos, ficha.gastos.length ? ficha.gastos : calcular(ficha).slots.map(() => 0));
+    assert.throws(() => aplicarTurno(salva, { ...previa, aplicado: true }), /já foi confirmado/);
+  }
+});
+
+test('administrar a outra criatura consome a poção e mantém os PV do personagem', () => {
+  const ficha = normalizar({ ...fichas, pv: 9, pvMax: 30, inventario: { itens: [pocao] } });
+  const previa = beber(ficha, { alvo: 'aliado' });
+  assert.equal(previa.alvo, 'aliado');
+  const salva = aplicarTurno(ficha, previa);
+  assert.equal(salva.pv, 9);
+  assert.equal(salva.inventario.itens[0].quantidade, 0);
+  assert.throws(() => aplicarTurno(salva, previa), /sem estoque/);
+});
+
+test('Surto de Ação permite uma segunda dose se ainda houver estoque', () => {
+  const ficha = normalizar({ ...fichas, classe: 'guerreiro', nivel: 5, pv: 9, pvMax: 40,
+    inventario: { itens: [{ ...pocao, quantidade: 2 }] } });
+  const turno = { ...beber(ficha), surtoAtivado: true };
+  assert.equal(pocoesDisponiveis(ficha, turno)[0].disponiveis, 1);
+  turno.acaoSurto = beber(ficha, { turno, noSurto: true });
+  const salva = aplicarTurno(ficha, turno);
+  assert.equal(salva.pv, 25);
+  assert.equal(salva.inventario.itens[0].quantidade, 0);
 });

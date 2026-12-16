@@ -9,8 +9,8 @@ Aplicação web em português para jogadores de **Dungeons & Dragons 5ª ediçã
 | Área | Recursos |
 | --- | --- |
 | **Personagens** | Crie várias fichas e alterne entre elas pela tela inicial. |
-| **Ficha** | Defina classe, subclasse, níveis de multiclasse, atributos e equipamento básico. Escolha os livros da campanha. Veja os modificadores, a proficiência, as habilidades desbloqueadas e os espaços de magia por círculo. |
-| **Inventário** | Cadastre itens por personagem com descrição e quantidade. Busque por texto ou categoria, equipe itens e acompanhe a carteira em cinco moedas. Configure armas com modelo, atributos, bônus e dano adicional, use-as no Simulador e confira os itens equipados na Ficha. |
+| **Ficha** | Defina classe, subclasse, níveis de multiclasse e atributos. Confira a classe de armadura, os equipamentos ativos, o resumo das moedas, os modificadores, as habilidades e os espaços de magia. |
+| **Inventário** | Cadastre itens por personagem com descrição e quantidade. Busque por texto ou categoria, equipe armas, armaduras e escudos, configure poções de cura e acompanhe a carteira em cinco moedas. |
 | **Grimório** | Alterne entre **Magias da ficha** e **Catálogo completo**. Combine busca por nome com filtros por livro, classe, subclasse e círculo. Consulte as fontes e os acessos de classe, inclusive os que dependem de uma subclasse ou opção de classe. |
 | **Simulador** | Controle ação, ação bônus, reação, movimento e recursos de classe durante o turno. Role ataques, magias e habilidades implementadas e acompanhe dano, concentração, condições, efeitos ativos e ataques de companheiros e criaturas invocadas. |
 | **Diário** | Crie capítulos com título, data e texto. Cada personagem tem seu próprio diário. |
@@ -58,7 +58,11 @@ Em **Inventário → Novo item**, escolha uma categoria e informe nome, quantida
 
 Para uma arma, escolha o modelo que fornece as propriedades básicas e ajuste os dados de dano, o atributo, o bônus e os danos adicionais conforme o seu item. Marque **Equipar item** e escolha qual arma usar em **Arma nas rolagens**, na aba **Simulador**. Você também pode ativar a arma pela mochila. O simulador separa os tipos de dano para aplicar as defesas do alvo. A Ficha mostra um resumo do equipamento e a arma ativa.
 
-Armaduras, escudos e acessórios podem ser equipados para aparecer no resumo. A classe de armadura continua sendo configurada na Ficha. Descrições são anotações. Cargas, sintonização, condições especiais de itens e efeitos de consumíveis são resolvidos na mesa nesta versão.
+Para calcular a classe de armadura, edite as peças, selecione o **Modelo de proteção** e equipe a armadura e o escudo. O modo **Calcular CA pelo equipamento** usa os valores do modelo, a Destreza quando aplicável e os bônus mágicos cadastrados. Você pode desligar esse modo no Inventário para usar a **CA base manual** da Ficha. Itens de versões antigas podem ser editados para receber um modelo de proteção. [Armaduras e escudos nas regras de 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/equipment#ArmorandShields)
+
+Para simular uma poção, cadastre um **Consumível** e selecione o **Tipo de poção**. Em **Simulador → Ação → Poções do inventário**, escolha a poção e quem recebe a cura. Ao confirmar o turno, o Grimório desconta uma unidade e aplica a cura aos PV do seu personagem até o máximo. Para outra criatura, o resultado registra a cura para você aplicar na mesa. [Poções de cura nas regras de 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/magic-items#PotionofHealing)
+
+Use a descrição do item para anotar condições especiais, cargas e requisitos de sintonização.
 
 ## Guia do código
 

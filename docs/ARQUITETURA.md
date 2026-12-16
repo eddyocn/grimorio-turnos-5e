@@ -19,7 +19,7 @@ O navegador carrega [`public/mesa.html`](../public/mesa.html), a folha de estilo
 | Corrigir uma habilidade de classe | Catálogo de classes e subclasses para os requisitos e a exibição. Módulos da classe e `regras.mjs` para gatilhos, custos, duração, limite e resolução. `mesa.mjs` para conectar a habilidade ao controle apropriado. |
 | Ajustar o filtro de livros | `livros-ficha-2014.mjs` para livros disponíveis durante a criação. `catalogo-magias-2014.mjs` para origens e filtros de acesso no grimório. |
 | Alterar capítulos do diário | `diario.mjs` para validação e normalização e `mesa.mjs` para a interface. Os capítulos ficam dentro da ficha do personagem. |
-| Alterar equipamentos ou moedas | `inventario.mjs` define os dados salvos dentro de cada ficha e o perfil da arma ativa. `inventario-ui.mjs` cuida do cadastro, dos filtros, da carteira e do seletor do simulador. `regras.mjs` usa esse perfil para calcular ataque e dano. |
+| Alterar equipamentos, moedas ou poções | `inventario.mjs` contém os modelos de proteção e poções, e define os dados salvos dentro de cada ficha. `inventario-ui.mjs` liga o cadastro e a carteira ao resumo da ficha. `regras.mjs` usa o equipamento para calcular ataque, dano e CA, e registra o consumo e a cura no mesmo movimento de confirmação do turno. |
 
 IDs de classe, subclasse, magia e personagem fazem parte dos dados gravados. Preserve a compatibilidade das fichas existentes se um identificador precisar mudar. Para efeitos de combate, registre também o que consome a ação, quando o recurso volta, o que encerra o efeito e como a falha ou o acerto crítico mudam o resultado.
 
