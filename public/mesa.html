@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15111a">
+  <meta name="description" content="Ficha calculada, grimório e simulador de turnos para D&D 5e.">
+  <title>Grimório — Mesa de aventureiros</title>
+  <link rel="stylesheet" href="./mesa.css">
+</head>
+<body>
+  <a class="skip" href="#principal">Pular para o conteúdo</a>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="#inicio" aria-label="Grimório, tela inicial"><span class="brand-mark" data-icon="brand"></span><span>Grimório</span></a>
+      <nav class="nav" aria-label="Seções">
+        <a href="#inicio" data-tab="inicio" class="active"><span data-icon="group"></span>Personagens</a>
+        <a href="#ficha" data-tab="ficha"><span data-icon="user"></span>Ficha</a>
+        <a href="#magias" data-tab="magias"><span data-icon="book"></span>Magias</a>
+        <a href="#diario" data-tab="diario"><span data-icon="journal"></span>Diário</a>
+        <a href="#turno" data-tab="turno"><span data-icon="swords"></span>Simulador</a>
+        <a href="#compendio" data-tab="compendio"><span data-icon="badge"></span>Compêndio</a>
+      </nav>
+      <div class="top-meta"><span class="edition"><span data-icon="spark"></span>5e · 2014</span><button class="avatar" type="button" id="avatar" aria-label="Editar personagem"></button></div>
+    </div>
+  </header>
+  <main id="principal" class="layout">
+    <section id="inicio" aria-labelledby="titulo-inicio">
+      <div class="hero home-hero">
+        <div class="hero-content">
+          <h1 id="titulo-inicio">Seus personagens</h1>
+          <button class="button primary" id="novo-personagem" type="button"><span data-icon="plus"></span>Novo personagem</button>
+        </div>
+      </div>
+      <div class="character-list-area">
+        <span id="salvamento-inicio" class="save-state" role="status"></span>
+        <div id="personagens" class="character-list"></div>
+        <p id="sem-personagens" class="panel character-empty">Crie um personagem para montar a ficha, preparar magias e simular turnos.</p>
+      </div>
+    </section>
+    <section id="heroi" class="hero" aria-labelledby="nome-heroi" hidden>
+      <div class="hero-content">
+        <div id="classe-heroi" class="hero-class"></div>
+        <h1 id="nome-heroi">Aldren Valecobre</h1>
+        <button class="button subtle" id="editar" type="button"><span data-icon="edit"></span>Editar ficha</button>
+      </div>
+    </section>
+    <div id="colunas" class="columns" hidden>
+      <div class="main-pane">
+        <section id="ficha" class="view" aria-labelledby="titulo-ficha">
+          <div class="section-title"><div><span data-icon="user"></span><h2 id="titulo-ficha">Ficha do personagem</h2></div><span id="salvamento" class="save-state" role="status"></span></div>
+          <div id="resumo" class="summary"></div>
+          <section id="espacos-ficha" class="panel reservas-magicas" aria-labelledby="titulo-espacos-ficha" hidden>
+            <div class="panel-title"><h3 id="titulo-espacos-ficha">Espaços de magia</h3></div>
+            <div id="saldo-espacos-ficha" class="spell-slots"></div>
+          </section>
+          <section id="efeitos-ficha" class="panel active-effects" aria-label="Efeitos ativos" hidden></section>
+          <section class="panel attributes" aria-labelledby="titulo-atributos">
+            <div class="panel-title"><h3 id="titulo-atributos">Atributos</h3></div>
+            <div id="atributos" class="attribute-grid"></div>
+          </section>
+          <section class="panel" aria-labelledby="titulo-habilidades">
+            <div class="panel-title"><h3 id="titulo-habilidades">Ataques e habilidades</h3></div>
+            <div id="habilidades"></div>
+          </section>
+          <section id="painel-paladino" class="panel" aria-labelledby="titulo-progressao" hidden>
+            <div class="panel-title"><h3 id="titulo-progressao">Progressão do paladino</h3></div>
+            <div id="recursos-paladino" class="class-resources"></div>
+            <details id="detalhes-progressao" class="progression"><summary>Habilidades desbloqueadas</summary><div id="progressao"></div></details>
+          </section>
+          <section id="painel-classe" class="panel" aria-labelledby="titulo-classe" hidden>
+            <div class="panel-title"><h3 id="titulo-classe">Habilidades desbloqueadas</h3></div>
+            <div id="ficha-classe"></div>
+          </section>
+        </section>
+        <section id="magias" class="view" aria-labelledby="titulo-magias" hidden>
+          <div class="section-title"><div><span data-icon="book"></span><h2 id="titulo-magias">Grimório</h2></div><span id="contagem-magias" class="save-state"></span></div>
+          <div class="panel grimorio">
+            <div id="slots" class="spell-slots"></div>
+            <div class="spell-filters">
+              <label class="search"><span data-icon="search"></span><input id="buscar" type="search" aria-label="Buscar magia" placeholder="Buscar magia…"></label>
+              <label class="only"><input id="so-preparadas" type="checkbox"> Só na ficha</label>
+            </div>
+            <div class="catalog-filters">
+              <label class="form-field">Catálogo<select id="origem-magias"><option value="ficha">Magias da ficha</option><option value="completo">Catálogo completo</option></select></label>
+              <label class="form-field">Livro<select id="livro-magias"></select></label>
+              <label class="form-field">Classe<select id="classe-catalogo-magias"></select></label>
+              <label class="form-field">Subclasse<select id="subclasse-catalogo-magias"></select></label>
+              <label class="form-field">Círculo<select id="circulo-filtro"><option value="">Todos</option><option value="0">Truque</option><option value="1">1º</option><option value="2">2º</option><option value="3">3º</option><option value="4">4º</option><option value="5">5º</option><option value="6">6º</option><option value="7">7º</option><option value="8">8º</option><option value="9">9º</option></select></label>
+              <label id="classe-magias-campo" class="form-field" hidden>Adicionar à classe da ficha<select id="classe-magias"></select></label>
+            </div>
+            <div id="lista-magias"></div>
+            <button id="mais-magias" class="button subtle" type="button" hidden>Mostrar mais</button>
+          </div>
+        </section>
+        <section id="diario" class="view" aria-labelledby="titulo-diario" hidden>
+          <div class="section-title diary-heading">
+            <div><span data-icon="journal"></span><h2 id="titulo-diario">Diário do jogador</h2></div>
+            <button class="button primary" id="novo-capitulo" type="button"><span data-icon="plus"></span>Novo capítulo</button>
+          </div>
+          <p id="salvamento-diario" class="save-state" role="status"></p>
+          <div id="diario-vazio" class="panel diary-empty">
+            <span data-icon="journal"></span>
+            <h3>Nenhum capítulo ainda</h3>
+            <p>Crie um capítulo para registrar uma sessão deste personagem.</p>
+          </div>
+          <div id="diario-conteudo" class="diary-grid" hidden>
+            <section class="panel diary-index" aria-labelledby="titulo-capitulos">
+              <h3 id="titulo-capitulos">Capítulos</h3>
+              <ol id="capitulos-diario" class="diary-list"></ol>
+            </section>
+            <article id="capitulo-diario" class="panel diary-chapter" aria-labelledby="capitulo-titulo" tabindex="-1">
+              <header class="diary-chapter-header">
+                <div><time id="capitulo-data"></time><h3 id="capitulo-titulo"></h3></div>
+                <button class="button subtle" id="editar-capitulo" type="button"><span data-icon="edit"></span>Editar capítulo</button>
+              </header>
+              <p id="capitulo-texto" class="diary-text"></p>
+              <p id="capitulo-sem-texto" class="diary-no-text" hidden>Sem anotações nesta sessão.</p>
+            </article>
+          </div>
+        </section>
+        <section id="compendio" class="view" aria-labelledby="titulo-compendio" hidden>
+          <div class="section-title"><div><span data-icon="badge"></span><h2 id="titulo-compendio">Compêndio de classes</h2></div></div>
+          <div class="panel">
+            <div class="catalog-filters">
+              <label class="form-field">Fonte das classes<select id="edicao-classes"><option value="2014">Classes jogáveis · 5e 2014</option><option value="livros">Referências dos livros</option></select></label>
+              <label class="form-field">Classe<select id="classe-compendio"></select></label>
+            </div>
+            <div id="ficha-compendio"></div>
+          </div>
+        </section>
+      </div>
+      <aside id="turno" class="simulator" aria-labelledby="titulo-turno">
+        <div class="section-title"><div><span data-icon="swords"></span><h2 id="titulo-turno">Simulador de turno</h2></div></div>
+        <section id="economia" class="turn-budget" aria-label="Ações do turno"></section>
+        <section id="espacos-turno" class="panel sim-panel reservas-magicas" aria-labelledby="titulo-espacos-turno" hidden>
+          <div class="panel-title"><h3 id="titulo-espacos-turno">Espaços de magia</h3></div>
+          <div id="saldo-espacos-turno" class="spell-slots" aria-live="polite"></div>
+        </section>
+        <div id="recursos-turno-classe" class="panel sim-panel" hidden>
+          <p id="saldo-turno-classe" class="selected-action"></p>
+          <button id="amanhecer-infusoes" class="button subtle" type="button" hidden>Registrar amanhecer</button>
+          <button id="ativar-surto" class="button subtle" type="button" hidden>Ativar Surto de Ação</button>
+          <button id="nova-iniciativa" class="button subtle" type="button" hidden>Registrar nova iniciativa</button>
+          <p id="deslocamento-turno" class="selected-action" hidden></p>
+          <div id="efeitos-subclasses" class="form-row" hidden></div>
+          <label id="espirito-protetor" class="check-row" hidden><input id="em-combate" type="checkbox"> Terminei o turno em combate e posso usar Espírito Protetor</label>
+          <div id="manter-furia" class="form-row" hidden>
+            <label class="check-row"><input id="sofreu-dano-furia" type="checkbox"> Sofri dano desde meu turno anterior</label>
+            <label class="check-row"><input id="atacou-hostil-furia" type="checkbox"> Ataquei um inimigo fora da prévia</label>
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="check-row"><input id="surpresa-turno" type="checkbox"> Comecei o combate surpreso</label>
+          <label id="campo-surpresa-incapacitado" class="check-row" hidden><input id="surpresa-incapacitado" type="checkbox"> Eu estava incapacitado</label>
+        </div>
+        <p id="aviso-surpresa" class="selected-action" hidden></p>
+        <button id="registrar-movimento" type="button" class="button subtle">Registrar movimento</button>
+        <p id="aviso-tumba" class="selected-action" hidden>A Tumba de Levistus deixa seu personagem incapacitado, com deslocamento zero e vulnerável a fogo até o fim do próximo turno dele.</p>
+        <p id="aviso-letargia" class="selected-action" hidden>Letargia de Velocidade. O personagem fica sem agir e sem se mover até depois do próximo turno dele.</p>
+        <form id="simular" class="panel sim-panel">
+         <fieldset id="controles-acao" class="action-controls">
+          <div class="form-field"><label for="acao" id="rotulo-acao">Ação</label><select id="acao" name="acao"></select></div>
+          <div class="selected-action" id="acao-resumo"></div>
+          <div id="poder-acao" class="form-row" hidden></div>
+          <div class="form-row">
+            <div class="form-field" id="campo-ca"><label for="alvo-ca">CA do alvo</label><input id="alvo-ca" name="ca" type="number" min="1" max="40" value="16" required inputmode="numeric"></div>
+            <div class="form-field" id="campo-modo"><label for="modo">Rolagem</label><select id="modo" name="modo"><option value="normal">Normal</option><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select></div>
+            <div class="form-field" id="campo-circulo" hidden><label for="circulo">Espaço de magia</label><select id="circulo" name="circulo"></select></div>
+            <label class="form-field" id="campo-alvo-magico" hidden>Alvo da magia<select id="alvo-magico"><option value="eu">Inclui meu personagem</option><option value="aliado">Só outras criaturas</option></select></label>
+            <label class="form-field" id="campo-imposicao" hidden>PV a recuperar<input id="pontos-imposicao" type="number" min="1" max="100" value="5"></label>
+            <label class="form-field" id="campo-repelir-nd" hidden>ND dos mortos-vivos (separe com ponto e vírgula)<input id="repelir-nd" placeholder="Ex. 0,5; 2"></label>
+            <label class="form-field" id="campo-repelir-alvos" hidden>Quantidade de alvos elegíveis<input id="repelir-alvos" type="number" min="1" max="30" value="1"></label>
+            <label class="form-field" id="campo-repelir-sab" hidden>Bônus de Sabedoria dos alvos<input id="repelir-sab" type="number" min="-10" max="20" value="0"></label>
+          </div>
+          <div class="form-row" id="controles-ataque-arma" hidden>
+            <label class="form-field">Nome do alvo<input id="nome-alvo-arma" maxlength="48"></label>
+            <label class="form-field" id="campo-segundo-alvo" hidden>Alvo da chama secundária<input id="nome-alvo-secundario" maxlength="48"></label>
+            <label class="check-row" id="campo-alvo-perto" hidden><input id="alvo-perto" type="checkbox"> Alvo a até 3 m</label>
+            <label class="check-row" id="campo-alvo-moveu" hidden><input id="alvo-moveu" type="checkbox"> O alvo se move voluntariamente antes do meu próximo turno</label>
+            <label class="check-row" id="campo-usar-zephyr" hidden><input id="usar-zephyr" type="checkbox"> Usar o bônus do Golpe de Zephyr neste ataque</label>
+            <label class="form-field" id="campo-vinhas-for" hidden>Bônus de Força contra as vinhas<input id="vinhas-for" type="number" min="-20" max="30" value="0" inputmode="numeric"></label>
+            <label class="check-row" id="campo-vinhas-grande" hidden><input id="vinhas-grande" type="checkbox"> Alvo Grande ou maior</label>
+            <label class="check-row" id="campo-atacar-forca" hidden><input id="atacar-forca" type="checkbox"> Usar Força com arma de acuidade</label>
+            <label class="check-row" id="campo-furtivo" hidden><input id="usar-furtivo" type="checkbox" checked> Aplicar Ataque Furtivo no primeiro acerto elegível</label>
+            <label class="check-row" id="campo-aliado-furtivo" hidden><input id="aliado-furtivo" type="checkbox"> Outro inimigo do alvo a até 1,5 m, sem estar incapacitado</label>
+          </div>
+          <div id="marciais-acao" class="form-row" hidden></div>
+          <label class="check-row" id="campo-bencao"><input id="bencao" type="checkbox"><span><strong>Sob efeito de Bênção</strong><small>Soma 1d4 às jogadas de ataque</small></span></label>
+          <div id="buff-acao" class="form-row" hidden></div>
+          <div id="campos-invocar" class="damage-controls" hidden></div>
+          <div id="metamagia-acao" class="form-row" hidden></div>
+          <div id="dano-acao" class="damage-controls" hidden></div>
+          <details id="defesas-acao" class="spell-description" hidden><summary>Defesas por tipo de dano</summary><div class="form-row"></div></details>
+          <button class="button primary" type="submit" id="botao-acao"><span data-icon="dice"></span><span id="texto-botao-acao">Rolar ação</span></button>
+         </fieldset>
+        </form>
+        <form id="simular-reacao" class="panel sim-panel bonus-panel" hidden>
+          <fieldset id="controles-reacao" class="action-controls">
+            <label class="form-field">Reação<select id="acao-reacao"></select></label>
+            <label class="form-field" id="campo-reacao-custo">Espaço de magia<select id="reacao-custo"></select></label>
+            <label class="check-row"><input id="reacao-mesmo-turno" type="checkbox"> A reação acontece no meu turno</label>
+            <div class="selected-action" id="reacao-resumo"></div>
+            <div id="poder-reacao" class="form-row" hidden></div>
+            <div id="marciais-reacao" class="form-row" hidden></div>
+            <div id="buff-reacao" class="form-row" hidden></div>
+            <div id="metamagia-reacao" class="form-row" hidden></div>
+            <div id="dano-reacao" class="damage-controls" hidden></div>
+            <button id="botao-reacao" class="button subtle" type="submit">Usar reação</button>
+          </fieldset>
+        </form>
+        <form id="simular-bonus" class="panel sim-panel bonus-panel">
+          <fieldset id="controles-bonus" class="action-controls">
+            <label class="form-field" for="acao-bonus">Ação bônus<select id="acao-bonus"></select></label>
+            <div class="selected-action" id="bonus-resumo"></div>
+            <div id="poder-bonus" class="form-row" hidden></div>
+            <div id="marciais-bonus" class="form-row" hidden></div>
+            <div class="form-row" id="bonus-opcoes" hidden>
+              <label class="form-field" id="campo-bonus-custo" hidden>Recurso usado<select id="bonus-custo"></select></label>
+              <label class="form-field" id="campo-bonus-alvo" hidden>Alvo da ação bônus<select id="bonus-alvo"><option value="eu">Meu personagem</option><option value="aliado">Outra criatura</option></select></label>
+            </div>
+            <div id="buff-bonus" class="form-row" hidden></div>
+            <div id="metamagia-bonus" class="form-row" hidden></div>
+            <div id="arma-bonus" class="form-row" hidden>
+              <label class="form-field">Nome do alvo<input id="nome-arma-bonus" maxlength="48"></label>
+              <label class="form-field">CA do alvo<input id="ca-arma-bonus" type="number" min="1" max="40" value="16"></label>
+              <label class="form-field">Rolagem<select id="modo-arma-bonus"><option value="normal">Normal</option><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select></label>
+            </div>
+            <div id="campos-invocar-bonus" class="damage-controls" hidden></div>
+            <div id="dano-bonus" class="damage-controls" hidden></div>
+            <details id="defesas-bonus" class="spell-description" hidden><summary>Defesas contra o dano dos buffs</summary><div class="form-row"></div></details>
+            <button class="button subtle" id="botao-bonus" type="submit"><span data-icon="spark"></span><span id="texto-botao-bonus">Usar ação bônus</span></button>
+          </fieldset>
+        </form>
+        <form id="simular-golpe" class="panel sim-panel bonus-panel" aria-labelledby="titulo-golpe" hidden>
+          <h3 id="titulo-golpe">Golpe Divino</h3>
+          <div class="selected-action" id="golpe-resumo"></div>
+          <label class="form-field" id="campo-ataque-golpe" hidden>Acerto<select id="ataque-golpe"></select></label>
+          <label class="form-field">Espaço de magia<select id="golpe-custo"></select></label>
+          <label class="check-row"><input id="alvo-sobrenatural" type="checkbox"><span>Ínfero ou morto-vivo</span></label>
+          <button class="button subtle" id="botao-golpe" type="submit">Aplicar Golpe Divino</button>
+        </form>
+        <form id="simular-velocidade" class="panel sim-panel" hidden aria-labelledby="titulo-velocidade">
+          <h3 id="titulo-velocidade">Ação extra de Velocidade</h3>
+          <fieldset id="controles-velocidade" class="action-controls">
+            <label class="form-field">Ação extra<select id="acao-velocidade"></select></label>
+            <div class="form-row" id="alvo-velocidade">
+              <label class="form-field">Nome do alvo<input id="nome-alvo-velocidade" maxlength="48"></label>
+              <label class="form-field">CA do alvo<input id="ca-velocidade" type="number" min="1" max="40" inputmode="numeric" value="16" required></label>
+              <label class="form-field">Rolagem<select id="modo-velocidade"><option value="normal">Normal</option><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select></label>
+              <label class="form-field" id="campo-arma-velocidade" hidden>Arma<select id="arma-velocidade"><option value="arma">Arma da ficha</option><option value="sombria">Lâmina Sombria</option></select></label>
+              <label class="check-row" id="campo-forca-velocidade" hidden><input id="forca-velocidade" type="checkbox"> Usar Força com arma de acuidade</label>
+              <label class="check-row" id="campo-furtivo-velocidade" hidden><input id="furtivo-velocidade" type="checkbox" checked> Aplicar Ataque Furtivo se este acerto for elegível</label>
+              <label class="check-row" id="campo-aliado-velocidade" hidden><input id="aliado-velocidade" type="checkbox"> Outro inimigo do alvo a até 1,5 m, sem estar incapacitado</label>
+            </div>
+            <div id="marciais-velocidade" class="form-row" hidden></div>
+            <button class="button subtle" type="submit">Usar ação extra</button>
+          </fieldset>
+        </form>
+        <section id="efeitos-turno" class="panel active-effects" aria-label="Efeitos ativos" hidden></section>
+        <form id="simular-invocacao" class="panel sim-panel" hidden aria-labelledby="titulo-invocacao">
+          <h3 id="titulo-invocacao">Ataques das invocações</h3>
+          <label class="form-field">Invocação<select id="invocacao-ativa"></select></label>
+          <div id="dados-invocacao-ativa" class="selected-action"></div>
+          <fieldset id="controles-invocacao" class="action-controls">
+            <div class="form-row">
+              <label class="form-field">Ataque da criatura<select id="ataque-invocacao"></select></label>
+              <label class="form-field">Criaturas que usam este ataque<input id="qtd-invocacao-ataca" type="number" min="1" max="1" value="1" required inputmode="numeric"></label>
+            </div>
+            <label id="campo-defesa-invocacao-nao-magica" class="check-row" hidden><input id="invocacao-defesa-nao-magica" type="checkbox"> A resistência ou imunidade informada vale só para ataques físicos não mágicos</label>
+            <div class="form-row" id="invocacao-secundario" hidden>
+              <label class="form-field">Bônus de resistência ao efeito adicional<input id="invocacao-mod-secundario" type="number" min="-20" max="30" value="0" inputmode="numeric"></label>
+              <label class="form-field">Defesa contra o dano adicional<select id="invocacao-defesa-secundario"></select></label>
+            </div>
+            <label class="check-row" id="campo-matilha" hidden><input id="invocacao-matilha" type="checkbox"> Um aliado da criatura está a até 1,5 m do alvo e pode agir</label>
+            <label class="check-row" id="campo-ordem-invocacao" hidden><input id="invocacao-ordem" type="checkbox"> A criatura já segue uma ordem ou está se defendendo</label>
+            <div id="alvos-invocacao" class="damage-controls"></div>
+            <button id="botao-invocacao" class="button subtle" type="submit">Rolar ataque da invocação</button>
+          </fieldset>
+        </form>
+        <details id="painel-invocacao-anterior" class="panel spell-description" hidden>
+          <summary>Registrar invocação já conjurada</summary>
+          <form id="form-invocacao-anterior" class="damage-log">
+            <p>Use para uma invocação feita antes do combate ou para preencher a ficha de uma criatura já ativa.</p>
+            <div class="form-row">
+              <label class="form-field">Magia<select id="magia-invocacao-anterior"></select></label>
+              <label class="form-field">Círculo usado<select id="circulo-invocacao-anterior"></select></label>
+            </div>
+            <div id="campos-invocacao-anterior" class="damage-controls"></div>
+            <button class="button subtle" type="submit">Registrar invocação</button>
+          </form>
+        </details>
+        <details id="registrar-velocidade" class="panel spell-description">
+          <summary>Velocidade recebida de outro conjurador</summary>
+          <div class="damage-log">
+            <p>Registra 10 rodadas de duração. A concentração pertence a quem conjurou a magia.</p>
+            <button class="button subtle" type="button" id="receber-velocidade">Registrar Velocidade recebida</button>
+          </div>
+        </details>
+        <form id="rolar-efeito-ativo" class="panel sim-panel" hidden aria-labelledby="titulo-dano-ativo">
+          <h3 id="titulo-dano-ativo">Dano de efeitos ativos</h3>
+          <label class="form-field">Gatilho do efeito<select id="escolher-efeito-ativo"></select></label>
+          <div id="dados-dano-ativo" class="damage-controls"></div>
+          <div id="opcoes-efeito-cb" class="form-row" hidden></div>
+          <button class="button subtle" type="submit">Rolar dano do efeito</button>
+        </form>
+        <form id="subclasse-livre" class="panel sim-panel" aria-labelledby="titulo-subclasse-livre" hidden>
+          <h3 id="titulo-subclasse-livre">Efeitos de subclasse em outros turnos</h3>
+          <label class="form-field">Habilidade<select id="acao-livre"></select></label>
+          <p id="resumo-livre" class="selected-action"></p>
+          <div id="poder-livre" class="form-row"></div>
+          <button class="button subtle" id="botao-livre" type="submit">Registrar efeito</button>
+        </form>
+        <details id="painel-dano-recebido" class="panel spell-description" hidden>
+          <summary>Registrar dano recebido</summary>
+          <form id="dano-recebido" class="damage-log">
+            <div class="form-row">
+              <label class="form-field">Dano antes da resistência<input name="valor" type="number" min="0" max="9999" inputmode="numeric" required></label>
+              <label class="form-field">Tipo<select id="tipo-dano-recebido" name="tipo"></select></label>
+              <label class="form-field">Origem<select name="origem"><option value="outro">Outro efeito</option><option value="magia">Magia</option><option value="arma-comum">Arma não mágica</option><option value="arma-magica">Arma mágica</option><option value="arma-prata">Arma de prata</option></select></label>
+            </div>
+            <div class="form-row">
+              <label class="form-field">Nome do agressor<input name="agressor" maxlength="48"></label>
+              <label class="check-row"><input name="rolarAtaque" type="checkbox"> Rolar a jogada de ataque antes de calcular o dano</label>
+              <label class="check-row"><input name="alvoAliadoAtaque" type="checkbox"> O alvo é outra criatura</label>
+              <label class="form-field" id="nome-alvo-recebido" hidden>Nome da outra criatura<input name="nomeAlvoRecebido" maxlength="48"></label>
+            </div>
+            <div id="campos-ataque-recebido" class="form-row" hidden>
+              <label class="form-field">Bônus de ataque<input name="bonusAtaqueRecebido" type="number" min="-20" max="40" value="5"></label>
+              <label class="form-field">Rolagem<select name="modoAtaqueRecebido"><option value="normal">Normal</option><option value="vantagem">Vantagem</option><option value="desvantagem">Desvantagem</option></select></label>
+              <label class="form-field" id="ca-alvo-recebido" hidden>CA base da outra criatura<input name="caDoAliado" type="number" min="1" max="60" value="15"></label>
+              <label class="check-row" id="distancia-alvo-recebido" hidden><input name="alcanceAlvoRecebido" type="checkbox"> O agressor está a até 1,5 m do alvo</label>
+              <label class="check-row"><input name="vejoAgressor" type="checkbox"> Meu personagem vê o agressor</label>
+            </div>
+            <div id="opcoes-dano-recebido" class="form-row"></div>
+            <button class="button subtle" type="submit">Calcular dano recebido</button>
+          </form>
+        </details>
+        <details id="painel-testes-pessoais" class="panel spell-description" hidden>
+          <summary>Testes do personagem</summary>
+          <form id="testes-pessoais" class="damage-log">
+            <div class="form-row">
+              <label class="form-field">Tipo<select name="tipo"><option value="teste">Teste de atributo</option><option value="resistencia">Resistência</option><option value="iniciativa">Iniciativa</option></select></label>
+              <label class="form-field">Atributo<select id="atributo-pessoal" name="atributo"></select></label>
+              <label class="form-field">Perícia<select id="pericia-pessoal" name="pericia"></select></label>
+              <label class="form-field">CD<input name="cd" type="number" min="1" max="40" value="15"></label>
+              <label class="form-field">Rolagem<select id="modo-pessoal" name="modo"></select></label>
+              <label class="form-field">Bônus situacional<input name="ajustePessoal" type="number" min="-20" max="30" value="0"></label>
+              <label class="form-field">Efeito a evitar<select id="condicao-pessoal" name="condicao"></select></label>
+              <label class="form-field">Criatura que causou o efeito<select id="fonte-pessoal" name="fonte"></select></label>
+              <label class="check-row"><input name="proficiente" type="checkbox"> Tenho proficiência no teste de atributo</label>
+              <label class="check-row"><input name="especialista" type="checkbox"> Dobro a proficiência nesse teste</label>
+              <label class="check-row"><input name="ferramenta" type="checkbox"> O teste é feito com ferramenta</label>
+              <label class="check-row"><input name="magia" type="checkbox"> O efeito é de uma magia</label>
+            </div>
+            <div id="opcoes-testes-subclasses" class="form-row"></div>
+            <button class="button subtle" type="submit">Rolar teste</button>
+            <p id="resultado-teste-pessoal" class="selected-action" role="status"></p>
+          </form>
+        </details>
+        <details id="painel-dano-extra" class="panel spell-description">
+          <summary>Somar outro dano de magia</summary>
+          <form id="dano-extra" class="damage-log">
+            <p class="selected-action">Use para um efeito resolvido na mesa. O valor entra no total do turno.</p>
+            <label class="form-field">Magia ou efeito<input name="fonte" maxlength="60" required></label>
+            <div class="form-row"><label class="form-field">Nome do alvo<input name="alvo" maxlength="48"></label>
+            <label class="form-field">Dano final<input name="dano" type="number" min="0" max="9999" inputmode="numeric" required></label></div>
+            <button class="button subtle" type="submit">Somar dano ao turno</button>
+          </form>
+        </details>
+        <p class="form-message error-turno" id="aviso-sim" role="alert" hidden></p>
+        <section id="resultado" class="panel results" aria-label="Resultado do turno"></section>
+        <p id="aviso-turno" class="turn-announcement" role="status"></p>
+      </aside>
+    </div>
+    <footer><a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">SRD 5.1 · Wizards of the Coast LLC</a><span>Dados adaptados sob <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></span><a href="https://github.com/5e-bits/5e-database" target="_blank" rel="noopener">Base do SRD 2014</a><a href="https://github.com/5e-bits/5e-srd-api" target="_blank" rel="noopener">Tradução de 2014</a></footer>
+  </main>
+  <dialog id="dialogo" aria-labelledby="titulo-editar">
+    <form id="form-ficha" class="edit-form">
+      <div class="dialog-head"><h2 id="titulo-editar">Editar ficha</h2><button class="icon-button" type="button" id="fechar" aria-label="Fechar edição"><span data-icon="x"></span></button></div>
+      <div class="dialog-content">
+        <label class="form-field">Nome<input name="nome" maxlength="50" required></label>
+        <details id="livros-ficha" class="editor-livros">
+          <summary>Livros da ficha <span id="resumo-livros-ficha"></span></summary>
+          <p>Os livros escolhidos filtram as opções novas desta ficha.</p>
+          <div id="opcoes-livros-ficha" class="editor-opcoes-livros"></div>
+          <button id="alternar-livros-ficha" type="button" class="button subtle">Selecionar todos</button>
+        </details>
+        <h3>Classe</h3>
+        <div class="edit-grid">
+          <label class="form-field">Classe inicial<select name="classe" id="classes"></select></label>
+          <label class="form-field">Nível na classe<input name="nivel" type="number" min="1" max="20" required></label>
+          <label id="edicao-juramento" class="form-field wide" hidden>Juramento<select name="juramento" id="juramento"></select></label>
+          <label id="edicao-subclasse" class="form-field wide" hidden>Subclasse<select name="subclasse" id="subclasse"></select></label>
+          <div class="wide class-editor">
+            <div id="classes-adicionais"></div>
+            <div class="class-editor-actions"><button type="button" id="adicionar-classe" class="button subtle"><span data-icon="plus"></span>Adicionar classe</button><output id="nivel-total"></output></div>
+          </div>
+          <label id="edicao-estilo" class="form-field wide" hidden>Estilo de luta<select name="estilo" id="estilos"></select></label>
+          <label class="form-field escolha-truque" hidden>1º truque de clérigo<select name="truque1"></select></label>
+          <label class="form-field escolha-truque" hidden>2º truque de clérigo<select name="truque2"></select></label>
+        </div>
+        <h3>Atributos</h3>
+        <div class="edit-grid attr-edit" id="editar-atributos"></div>
+        <h3>Equipamento e defesa</h3>
+        <div class="edit-grid">
+          <label class="form-field wide">Arma<select name="arma" id="armas"></select></label>
+          <label class="form-field">Bônus mágico da arma<input name="bonusArma" type="number" min="0" max="3" required></label>
+          <label class="form-field">CA base<input name="ca" type="number" min="1" max="40" required></label>
+          <label class="form-field">PV atuais<input name="pv" type="number" min="0" max="999" required></label>
+          <label class="form-field">PV máximos<input name="pvMax" type="number" min="1" max="999" required></label>
+          <label class="form-field">PV temporários<input name="pvTemp" type="number" min="0" max="999"></label>
+          <label class="form-field">Deslocamento de caminhada em metros<input name="deslocamento" type="number" min="0" max="120" step="0.5"></label>
+        </div>
+        <label id="edicao-armadura" class="check-row" hidden><input type="checkbox" name="usaArmadura"><span><strong>Usa armadura</strong><small>Com o estilo Defesa, o +1 é somado à CA base.</small></span></label>
+        <label id="edicao-escudo" class="check-row" hidden><input type="checkbox" name="usaEscudo"><span><strong>Empunha escudo</strong><small>Inclua a proteção do escudo no valor informado de CA base.</small></span></label>
+        <label id="edicao-armadura-pesada" class="check-row" hidden><input type="checkbox" name="armaduraPesada"><span><strong>Usa armadura pesada</strong><small>Suprime os benefícios de Fúria.</small></span></label>
+        <label id="edicao-armadura-media" class="check-row" hidden><input type="checkbox" name="armaduraMedia"><span><strong>Usa armadura média</strong><small>Impede a Canção da Lâmina.</small></span></label>
+        <label id="edicao-duelo" class="check-row" hidden><input type="checkbox" name="usaArmaSozinha"><span><strong>Empunha apenas uma arma</strong><small>O bônus de Duelo exige uma arma corpo a corpo em uma mão. Um escudo é permitido.</small></span></label>
+        <dl id="previa-ficha" class="editor-previa" aria-label="Valores calculados"></dl>
+        <fieldset id="edicao-metamagias" class="damage-log" hidden>
+          <legend>Metamagias conhecidas</legend>
+          <p id="limite-metamagias" class="selected-action"></p>
+          <div id="opcoes-metamagias" class="form-row"></div>
+        </fieldset>
+        <fieldset id="edicao-marciais" class="damage-log" hidden>
+          <legend id="titulo-escolhas-marciais">Habilidades marciais</legend>
+          <p id="limite-marciais" class="selected-action"></p>
+          <div id="opcoes-marciais" class="form-row"></div>
+        </fieldset>
+        <fieldset id="edicao-armas-vinculadas" class="damage-log" hidden>
+          <legend>Armas vinculadas</legend>
+          <div class="form-row">
+            <label class="form-field">Primeira arma vinculada<select name="vinculo1"></select></label>
+            <label class="form-field">Segunda arma vinculada<select name="vinculo2"></select></label>
+          </div>
+        </fieldset>
+        <fieldset id="edicao-estilos-guerreiro" class="damage-log" hidden>
+          <legend>Estilos de luta do Guerreiro</legend>
+          <div class="form-row">
+            <label class="form-field">Estilo de luta<select name="estiloGuerreiro1"></select></label>
+            <label id="edicao-segundo-estilo" class="form-field" hidden>Estilo adicional do Campeão<select name="estiloGuerreiro2"></select></label>
+            <label id="edicao-tecnica-superior" class="form-field" hidden>Manobra de Técnica Superior<select name="manobraEstilo"></select></label>
+          </div>
+        </fieldset>
+        <label id="edicao-truque-arqueiro" class="form-field" hidden>Truque do Arqueiro Arcano<select name="truqueArqueiro"><option value="">Sem escolha</option><option value="Druidcraft">Arte Druídica</option><option value="Prestidigitation">Prestidigitação</option></select></label>
+        <label id="edicao-resistencia-samurai" class="form-field" hidden>Resistência alternativa de Cortesão Elegante<select name="resistenciaSamurai"><option value="int">Inteligência</option><option value="car">Carisma</option></select></label>
+        <div id="edicao-barbaro" class="form-row"></div>
+        <div id="edicao-monge-patrulheiro"></div>
+        <div id="edicao-mago-feiticeiro" class="form-row"></div>
+        <div id="edicao-clerigo-bardo" class="form-row"></div>
+        <div id="edicao-druida-bruxo-artifice" class="form-row"></div>
+        <div id="edicao-opcionais-tasha" hidden></div>
+        <section id="edicao-magias" aria-labelledby="titulo-edicao-magias" hidden>
+          <h3 id="titulo-edicao-magias">Magias da ficha</h3>
+          <div class="form-row">
+            <label id="campo-classe-edicao-magias" class="form-field" hidden>Classe da magia<select id="classe-edicao-magias"></select></label>
+            <label class="form-field">Buscar magia<input type="search" id="buscar-edicao-magias"></label>
+            <label class="check-row"><input type="checkbox" id="buscar-outras-listas"> Incluir magias de outras listas</label>
+          </div>
+          <div class="editor-adicionar-magia">
+            <label class="form-field">Magia disponível<select id="escolher-edicao-magia"></select></label>
+            <button id="adicionar-edicao-magia" type="button" class="button subtle">Adicionar</button>
+          </div>
+          <ul id="magias-selecionadas-editor" class="editor-magias-selecionadas" aria-label="Magias selecionadas"></ul>
+        </section>
+        <p id="erro-multiclasse" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions"><button class="button subtle" id="cancelar" type="button">Cancelar</button><button class="button primary" id="salvar-ficha" type="submit">Salvar ficha</button></div>
+    </form>
+  </dialog>
+  <dialog id="dialogo-diario" class="diary-dialog" aria-labelledby="titulo-editor-diario">
+    <form id="form-diario">
+      <h2 id="titulo-editor-diario">Novo capítulo</h2>
+      <div class="diary-editor-fields">
+        <label class="form-field">Título da sessão<input id="diario-titulo" name="titulo" required autofocus></label>
+        <label class="form-field">Data da sessão<input id="diario-data" name="data" type="date" required></label>
+      </div>
+      <label class="form-field">Anotações da sessão<textarea id="diario-texto" name="texto" rows="10"></textarea></label>
+      <p id="diario-erro" class="form-error" role="alert" hidden></p>
+      <footer>
+        <button class="button subtle" id="cancelar-capitulo" type="button">Cancelar</button>
+        <button class="button primary" type="submit">Salvar capítulo</button>
+      </footer>
+    </form>
+  </dialog>
+  <script type="module" src="./mesa.mjs"></script>
+</body>
+</html>

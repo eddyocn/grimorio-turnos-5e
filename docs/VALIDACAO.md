@@ -1,0 +1,26 @@
+# Verificação antes de publicar
+
+Rode os comandos na raiz do repositório.
+
+```sh
+npm run install:ci
+npm run build
+git diff --check
+npm run dev
+```
+
+Abra [a mesa local](http://127.0.0.1:5173/mesa.html). Use personagens de teste no navegador. Se estiver mudando uma mecânica de combate, registre o resultado esperado e faça o caso específico além desta lista.
+
+| Cenário | O que conferir |
+| --- | --- |
+| **Cadastro e atributos** | Crie um paladino de nível 9 com Força 18. Confira o modificador `+4`, o valor de ataque calculado e dois ataques dentro da ação Atacar. Crie uma segunda ficha e confirme que cada personagem mantém seus dados. |
+| **Livros e multiclasse** | Escolha apenas o Livro do Jogador na ficha. Acrescente um suplemento e confira as opções liberadas. Crie uma composição de duas classes e confira que os níveis e as habilidades de cada classe aparecem após recarregar. |
+| **Grimório** | Adicione uma magia à ficha. Confirme que há duas opções em Catálogo e que **Catálogo completo** também encontra magias fora da ficha. Combine livro, classe, subclasse e círculo. Abra uma magia e confira as referências. |
+| **Economia de ações** | Use uma ação e tente repetir uma opção que exija a mesma ação. Confira o bloqueio e a disponibilidade da ação bônus, se ainda estiver livre. Avance o turno e confira o estado dos recursos. |
+| **Espaços de magia** | Lance uma magia que consome espaço. Confira o saldo do círculo e o comportamento após descanso longo. Para bruxo, confira separadamente os espaços de Magia de Pacto após descanso curto. |
+| **Dano, bônus e controle** | Lance uma magia de dano direto e confira o total mostrado. Com Destruição Lancinante ativa, confira o dano extra em um acerto elegível. Teste Imobilizar Pessoa com um humanoide e veja como a condição interfere no ataque seguinte. |
+| **Habilidade de classe** | Use Surto de Ação ou Magia Acelerada e confira a ação disponível, o consumo do recurso e o comportamento quando o saldo acaba. |
+| **Diário** | Crie um capítulo com título e data, recarregue e confirme que ele continua na ficha correta. |
+| **Tela pequena** | No celular ou na visualização móvel do navegador, percorra Ficha, Magias, Diário e Simulador e confira o acesso aos botões e filtros. |
+
+Para revisar a sincronização, use uma instância autenticada com D1. Edite a mesma ficha em duas abas carregadas no mesmo estado e confirme que uma gravação antiga recebe aviso de conflito em vez de substituir a edição mais nova.

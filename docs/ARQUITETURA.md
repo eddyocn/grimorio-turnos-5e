@@ -1,0 +1,42 @@
+# Arquitetura do Grimório
+
+## Fluxo da aplicação
+
+O navegador carrega [`public/mesa.html`](../public/mesa.html), a folha de estilos e os módulos ES. [`public/mesa.mjs`](../public/mesa.mjs) liga eventos da interface às funções de regras e renderiza a ficha, o grimório, o simulador e o diário. A página inicial de Vinext em [`app/page.tsx`](../app/page.tsx) redireciona para a mesa.
+
+1. A interface lê os registros locais e chama `normalizar` para completar e validar o formato da ficha, incluindo fichas antigas.
+2. `calcular` produz valores derivados dos atributos, equipamento e níveis de classe. Os livros selecionados limitam as opções oferecidas pelo editor. As escolhas e os níveis do personagem determinam suas habilidades e recursos.
+3. O simulador lê a ficha e mantém o estado do turno em memória. As funções de rolagem retornam os resultados de ataques, magias ou habilidades. O fluxo de aplicação atualiza recursos, efeitos e o registro do turno.
+4. Alterações persistentes da ficha e do diário são gravadas em `localStorage`. Quando a API autenticada está disponível, a interface também envia essas versões ao servidor.
+
+## Onde fazer cada mudança
+
+| Mudança | Ponto de partida |
+| --- | --- |
+| Ajustar o cadastro ou a visualização da ficha | `mesa.html` e `mesa.mjs` para os campos. `normalizar` e `calcular`, em `regras.mjs`, para o formato e os cálculos. |
+| Adicionar ou corrigir uma entrada de magia | `compendio-srd.mjs`, `referencias-oficiais.mjs` e `descricoes-magias.mjs` para os dados correspondentes. `acessos-magias-2014.mjs` para classes e acessos opcionais. Aproveite o cadastro existente quando a magia foi republicada. |
+| Corrigir dano, melhoria ou controle | `dano-perfis-2014.mjs` e `dano-magias.mjs` para dano direto ou por evento. `dano-buffs.mjs` para bônus ligados a ataques. `condicoes-combate-2014.mjs` para condições e seus efeitos nos dados. |
+| Corrigir uma habilidade de classe | Catálogo de classes e subclasses para os requisitos e a exibição. Módulos da classe e `regras.mjs` para gatilhos, custos, duração, limite e resolução. `mesa.mjs` para conectar a habilidade ao controle apropriado. |
+| Ajustar o filtro de livros | `livros-ficha-2014.mjs` para livros disponíveis durante a criação. `catalogo-magias-2014.mjs` para origens e filtros de acesso no grimório. |
+| Alterar capítulos do diário | `diario.mjs` para validação e normalização e `mesa.mjs` para a interface. Os capítulos ficam dentro da ficha do personagem. |
+
+IDs de classe, subclasse, magia e personagem fazem parte dos dados gravados. Preserve a compatibilidade das fichas existentes se um identificador precisar mudar. Para efeitos de combate, registre também o que consome a ação, quando o recurso volta, o que encerra o efeito e como a falha ou o acerto crítico mudam o resultado.
+
+## Persistência
+
+A chave atual no navegador é `grimorio-personagens-v2`. A chave `grimorio-ficha-v1` é lida para recuperar fichas antigas. O navegador mantém uma cópia enquanto a sincronização estiver indisponível.
+
+Na publicação hospedada, [`/api/ficha`](../app/api/ficha/route.ts) usa a identidade fornecida pela camada de autenticação do ChatGPT Sites. As duas tabelas em [`drizzle/`](../drizzle/) guardam a ficha histórica e os personagens adicionais, respectivamente. A API usa uma revisão para cada gravação e retorna `409` quando outra versão já foi salva. Em um servidor próprio, a integração com a nuvem exige uma camada de autenticação confiável e configuração do D1. O modo local do navegador já funciona com o servidor de desenvolvimento.
+
+| Operação | Comportamento |
+| --- | --- |
+| `GET /api/ficha?lista=1` | Lista personagens e suas revisões para a conta autenticada. |
+| `GET /api/ficha` | Lê a ficha histórica da conta. |
+| `POST /api/ficha?id=<uuid>` | Cadastra um personagem com `revisao: null` no JSON enviado. |
+| `PUT /api/ficha?id=<uuid>` | Atualiza o personagem usando a revisão conhecida pelo navegador. O ID `principal` identifica a ficha histórica. |
+
+## Build e hospedagem
+
+O projeto usa Node.js, Vinext e Vite. O código de servidor é iniciado pelo [Worker](../worker/index.ts). O build copia as migrações e o manifesto de hospedagem para `dist/.openai/`. [`scripts/versionar-modulos-mesa.mjs`](../scripts/versionar-modulos-mesa.mjs) gera nomes versionados para os módulos do cliente, incluindo o grafo de dependências, para atualizar o cache do site quando o código muda.
+
+O repositório GitHub guarda o código-fonte. A publicação hospedada tem um ciclo próprio. Para publicar em outro projeto do ChatGPT Sites, configure o manifesto desse projeto e use o fluxo de publicação da plataforma com o recurso D1 associado.

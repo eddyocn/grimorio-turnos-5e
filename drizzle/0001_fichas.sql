@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS fichas (
+  dono TEXT PRIMARY KEY NOT NULL,
+  revisao TEXT NOT NULL,
+  dados TEXT NOT NULL
+);
