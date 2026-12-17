@@ -32,8 +32,6 @@ a:hover { color: var(--gold-bright); }
 .topbar { border-bottom: 1px solid #332a38; background: #18131e; }
 .top-inner { min-height: 71px; max-width: 1340px; padding: 0 32px; margin: auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; width: max-content; letter-spacing: .012em; font: 600 28px/.95 var(--serif); }
-.brand-mark { display: grid; place-items: center; color: var(--gold); width: 37px; height: 37px; background: #32241f; border: 1px solid #69452e; border-radius: 10px; }
-.brand-mark .icon { width: 23px; height: 23px; }
 .nav, .top-meta { display: flex; align-items: center; gap: 6px; }
 .nav a { border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: .65rem .9rem; font-size: .91rem; color: var(--muted); }
 .nav a:hover { background: #27202e; color: var(--text); }
@@ -56,7 +54,6 @@ h1 { font: 600 clamp(2.6rem, 5vw, 4.45rem)/.99 var(--serif); letter-spacing: -.0
 .subtle:hover { background: #3b2b30; border-color: #a38158; }
 .primary { background: #e5b777; border-color: #edc58f; color: #291b19; }
 .primary:hover { background: #f5cc96; }
-.home-hero h1 { margin-top: 0; }
 .character-list-area { margin-top: 20px; }
 .character-list-area > .save-state { display: block; margin-bottom: 10px; }
 .character-list-area > .save-state:empty { display: none; }
@@ -304,6 +301,13 @@ dialog::backdrop { background: #0c0910cc; }
 .coin-summary dt { color: var(--muted); font-size: .86rem; }
 .coin-summary dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .equipment-ca { margin-block: 8px; }
+.racial-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin: 10px 0; }
+.racial-facts > div { min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
+.racial-facts dt { color: var(--muted); font-size: .85rem; }
+.racial-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.racial-editor-summary .racial-facts { margin-top: 0; }
+.racial-trait-pending { opacity: .75; }
+#fonte-raca-ficha { white-space: normal; overflow-wrap: anywhere; }
 .turn-weapon { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 6px 10px; }
 .turn-weapon .ability-icon { margin-bottom: 4px; }
 .turn-weapon p { grid-column: 2; overflow-wrap: anywhere; }
@@ -355,7 +359,6 @@ dialog::backdrop { background: #0c0910cc; }
   .layout { padding: 14px 14px 20px; }
   .top-inner { padding: 9px 14px 0; min-height: 0; grid-template-columns: 1fr auto; gap: 7px; }
   .brand { font-size: 24px; gap: 7px; }
-  .brand-mark { width: 32px; height: 32px; }
   .top-meta { order: 1; gap: 8px; }
   .nav { order: 2; grid-column: 1 / -1; }
   .nav a { padding: .55rem .25rem; font-size: .86rem; gap: 6px; }

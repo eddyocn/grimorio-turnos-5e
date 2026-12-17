@@ -1,7 +1,11 @@
-import { avancarEfeitos, aplicarTurno, armas, atributos, estilosPatrulheiro, bloqueioConjuracao, buffsDaFicha, calcular, catalogoPersonagem, classes, classesDaFicha, configurarDanoDeBuff, custosMagia, demo, descansar, efeitosDoTurno, encerrarEfeito, estaPreparada, habilidadesTurno, limite, magias, magiasPorLivro, normalizar, opcoesGolpeDivino, podeConjurar, resumoDeMagia, rolarBonus, rolarGolpeDivino, rolarQueimadura, rolarTurno, saldoCanal, sinal, tipoDeConjuracao, validarMulticlasse } from './regras.mjs';
+import { avancarEfeitos, aplicarTurno, armas, atributos, estilosPatrulheiro, bloqueioConjuracao, buffsDaFicha, calcular, catalogoPersonagem, classes, classesDaFicha, configurarDanoDeBuff, custosMagia, demo, descansar, efeitosDoTurno, encerrarEfeito, estaPreparada, ganhoDePV, habilidadesTurno, limite, magias, magiasPorLivro, normalizar, opcoesGolpeDivino, podeConjurar, resumoDeMagia, rolarBonus, rolarGolpeDivino, rolarQueimadura, rolarTurno, saldoCanal, sinal, tipoDeConjuracao, validarMulticlasse } from './regras.mjs';
 import { dataDeSessaoValida } from './diario.mjs';
 import { equipamentoDefensivo, normalizarInventario, pocoes2014 } from './inventario.mjs';
+import { campanhas, rotuloCampanha } from './campanhas.mjs';
+import { prepararRetrato } from './retrato.mjs';
 import { montarInventario, textoDanoAdicional } from './inventario-ui.mjs';
+import { livroDaVariante, racas2014, variantesDeRaca } from './racas-2014.mjs';
+import { montarRacasUI } from './racas-ui.mjs';
 import { pocoesDisponiveis } from './regras.mjs';
 import { espacosParaPoderDivino, registrarMovimentoDoTurno, saldosEspacosMagia } from './regras.mjs';
 import { livrosDaMagia, magiaNosLivros, modificador } from './regras.mjs';
@@ -67,6 +71,9 @@ const opcao = (valor, texto) => '<option value="' + valor + '">' + texto + '</op
 const escapar = valor => String(valor).replace(/[&<>"']/g, letra => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[letra]);
 const chave = 'grimorio-personagens-v2';
 const api = new URL('./api/ficha', location.href).pathname;
+const contaPrivada = document.documentElement.dataset.contaGrimorio;
+const leituraMestre = $('leitura-mestre');
+const cabecalhosConta = contaPrivada ? { 'X-Grimorio-Conta': contaPrivada } : {};
 const limiteEnvioFicha = 1_048_576;
 const corpoFicha = (revisao, fichaJson) => '{"revisao":' + JSON.stringify(revisao) + ',"ficha":' + fichaJson + '}';
 
@@ -80,7 +87,7 @@ function lerLocal() {
   return { ativo: '', registros: [] };
 }
 
-const local = lerLocal();
+const local = contaPrivada ? { ativo: '', registros: [] } : lerLocal();
 const registros = new Map(local.registros.map(item => [item.id, { ...item, ficha: normalizar(item.ficha) }]));
 let ativo = registros.has(local.ativo) ? local.ativo : registros.keys().next().value || '';
 let ficha = registros.get(ativo)?.ficha || normalizar(demo);
@@ -98,15 +105,18 @@ function status(txt, sucesso = true) {
 }
 
 function salvarLocal() {
+  if (contaPrivada) return false;
   try { localStorage.setItem(chave, JSON.stringify({ ativo, registros: [...registros.values()] })); return true; }
   catch { return false; }
 }
 
 function atualizarStatus(gravou = true) {
   const item = registros.get(ativo);
-  if (item?.conflito) status('Ficha editada em outro dispositivo. Cópia no navegador.', false);
+  if (item?.conflito) status(contaPrivada ? 'Ficha editada em outro dispositivo. Esta edição está pendente.' :
+    'Ficha editada em outro dispositivo. Cópia no navegador.', false);
   else if (envios.size) status('Salvando…', false);
-  else if ([...registros.values()].some(registro => registro.pendente)) status(gravou ? 'Cópia salva no navegador' : 'Salvamento indisponível', false);
+  else if ([...registros.values()].some(registro => registro.pendente)) status(contaPrivada ?
+    'Alterações pendentes de salvamento' : gravou ? 'Cópia salva no navegador' : 'Salvamento indisponível', false);
   else if (nuvem && registros.size) status('Salvo na conta');
   else if (registros.size) status(gravou ? 'Salvo neste navegador' : 'Salvamento indisponível', gravou);
   else status(buscando ? 'Carregando personagens…' : '', false);
@@ -118,7 +128,8 @@ async function abrirNuvem() {
   atualizarStatus();
   const anteriores = new Map([...registros].map(([id, item]) => [id, [item.ficha, item.revisao]]));
   try {
-    const resp = await fetch(api + '?lista=1', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const resp = await fetch(api + '?lista=1', { headers: { Accept: 'application/json', ...cabecalhosConta }, cache: 'no-store' });
+    if (contaPrivada && resp.status === 401) { location.replace('/entrar'); return; }
     if (!resp.ok || !resp.headers.get('content-type')?.includes('application/json')) return;
     const remoto = await resp.json();
     if (!Array.isArray(remoto.personagens) || entradaEmCurso) return;
@@ -161,9 +172,10 @@ async function enviarFicha(item) {
       salvarLocal();
       const resp = await fetch(api + '?id=' + encodeURIComponent(item.id), {
         method: criar ? 'POST' : 'PUT',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...cabecalhosConta },
         body: corpoFicha(item.revisao, enviada)
       });
+      if (contaPrivada && resp.status === 401) { location.replace('/entrar'); return; }
       if (resp.status === 409) {
         item.conflito = true;
         break;
@@ -203,8 +215,14 @@ const inventarioUI = montarInventario({
   },
 });
 
-function cardStat(iconeNome, rotulo, valor) {
-  return '<div class="stat"><span class="stat-label">' + icone(iconeNome) + rotulo + '</span><strong>' + valor + '</strong></div>';
+const racasUI = montarRacasUI({
+  $, escapar, habilidade, livrosDaFicha, livrosNoEditor, livroPermitido,
+  usarDeslocamento(deslocamento) { campo('deslocamento').value = deslocamento; },
+});
+
+function cardStat(iconeNome, rotulo, valor, complemento = '') {
+  return '<div class="stat stat--' + iconeNome + '"><span class="stat-label">' + icone(iconeNome) + rotulo +
+    '</span><strong>' + valor + '</strong>' + complemento + '</div>';
 }
 
 function habilidade(iconeNome, titulo, descricao, tags = []) {
@@ -218,15 +236,32 @@ function rotuloClasses(regras) {
   return regras.classe.nome + (regras.subclasse ? ' · ' + regras.subclasse.nome : '');
 }
 
+function exibirRetrato(id, retrato) {
+  const elemento = $(id);
+  elemento.hidden = !retrato;
+  if (!retrato) elemento.removeAttribute('src');
+  else if (elemento.getAttribute('src') !== retrato) elemento.src = retrato;
+}
+
 function renderFicha() {
   const r = calcular(ficha);
+  const reservas = estadoDasSubclasses(ficha).recursos;
   inventarioUI.renderizar(ficha, r);
+  racasUI.renderizar(ficha, r.nivelTotal);
   renderEspacos('ficha',r);
+  renderSaldosFicha(r, reservas);
   $('nome-heroi').textContent = ficha.nome;
+  $('campanha-heroi').hidden = !contaPrivada;
+  $('campanha-heroi').textContent = rotuloCampanha(ficha.campanha);
+  exibirRetrato('retrato-personagem', ficha.retrato);
+  $('subir-nivel').disabled = r.nivelTotal >= 20;
+  $('subir-nivel').title = $('subir-nivel').disabled ? 'Nível máximo atingido' : '';
   $('classe-heroi').innerHTML = icone('shield') + escapar(rotuloClasses(r)) + ' <span aria-hidden="true">·</span> Nível ' + r.nivelTotal;
   $('avatar').textContent = ficha.nome.split(/\s+/).slice(0, 2).map(nome => nome[0]).join('').toUpperCase();
   $('resumo').innerHTML = [
-    cardStat('heart', 'Pontos de vida', ficha.pv + '<small> / ' + ficha.pvMax + (ficha.pvTemp ? ' · ' + ficha.pvTemp + ' temp.' : '') + '</small>'),
+    cardStat('heart', 'Pontos de vida', ficha.pv + '<small> / ' + ficha.pvMax + '</small>',
+      '<meter class="ficha-medidor-pv" min="0" max="' + ficha.pvMax + '" value="' + ficha.pv + '" aria-hidden="true"></meter>' +
+      (ficha.pvTemp ? '<span class="ficha-pv-temporarios">+' + ficha.pvTemp + ' PV temporários</span>' : '')),
     cardStat('shield', 'Classe de Armadura', r.armadura),
     cardStat('flash', 'Iniciativa', sinal(r.iniciativa)),
     cardStat('badge', 'Proficiência', sinal(r.prof))
@@ -248,7 +283,7 @@ function renderFicha() {
       ['CD ' + item.cd, sinal(item.acertoMagia) + ' ataque mágico']);
   }
   $('habilidades').innerHTML = '<div class="ability-list">' + lista + '</div>';
-  renderProgressao(r);
+  renderProgressao(r, reservas);
   const outras = r.classesAtivas.filter(item => item.id !== 'paladino');
   $('painel-classe').hidden = !outras.length;
   if (outras.length) {
@@ -256,8 +291,8 @@ function renderFicha() {
       cartaoRecurso('Reagentes Restauradores', r.reagentes + ' / ' + r.reagentesMax, 'Restauração Menor sem espaço de magia. Recupere os usos no descanso longo.') +
       '</div>' : '';
     const divindade = r.canalClerigo && !r.nivelPaladino ? '<div class="class-resources">' + cartaoCanal(r) + '</div>' : '';
-    const marciais = Object.values(estadoDasSubclasses(ficha).recursos).map(rec=>cartaoRecurso(rec.nome,
-      rec.saldo+' / '+rec.max, (rec.dado?'d'+rec.dado+' · ':'')+(rec.curto?'Descanso curto ou longo.':'Descanso longo.')));
+    const marciais = Object.values(reservas).map(rec=>cartaoRecurso(rec.nome,
+      saldoRecursoFicha(rec.saldo, rec.max), (rec.dado?'d'+rec.dado+' · ':'')+(rec.curto?'Descanso curto ou longo.':'Descanso longo.')));
     const recursos = [
       r.furiaMax ? cartaoRecurso('Fúria', r.furiaMax === Infinity ? 'Ilimitada' : r.furia + ' / ' + r.furiaMax,
         '+' + r.danoFuria + ' de dano com Força em ataques corpo a corpo com arma. Recupera no descanso longo.') : '',
@@ -267,7 +302,7 @@ function renderFicha() {
       ...marciais
     ].join('');
     const descanso = recursos && !r.nivelPaladino ? '<div class="resource-actions">' +
-      (r.nivelGuerreiro||r.porClasse.feiticeiro?.nivel===20||Object.values(estadoDasSubclasses(ficha).recursos).some(rec=>rec.curto)?
+      (r.nivelGuerreiro||r.porClasse.feiticeiro?.nivel===20||Object.values(reservas).some(rec=>rec.curto)?
         botaoRecurso('descansoCurto','Descanso curto'):'') +
       botaoRecurso('descansoLongo','Descanso longo') + '</div>' : '';
     $('ficha-classe').innerHTML = divindade + reagentes + (recursos ? '<div class="class-resources">' + recursos + '</div>' : '') +
@@ -279,6 +314,29 @@ function renderFicha() {
   }
 }
 
+function saldoRecursoFicha(saldo, max) {
+  return max === Infinity ? 'Sem limite' : saldo + ' / ' + max;
+}
+
+function renderSaldosFicha(regras, reservas) {
+  const principais = [
+    [habilidadesTurno.imposicao.nome, regras.imposicao, regras.imposicaoMax, 'PV'],
+    ['Canalizar Divindade', regras.canal, regras.canalMax],
+    ['Sentido Divino', regras.sentido, regras.sentidoMax],
+    ['Fúria', regras.furia, regras.furiaMax],
+    ['Surto de Ação', regras.surto, regras.surtoMax],
+    ['Pontos de feitiçaria', regras.feiticaria, regras.feiticariaMax],
+    ['Reagentes Restauradores', regras.reagentes, regras.reagentesMax],
+    ...['formaSelvagem', 'inspiracaoBardo', 'ki', 'folego', 'superioridade', 'recuperacaoArcana', 'lampejoGenialidade']
+      .map(id => reservas[id]).filter(Boolean).map(({ nome, saldo, max }) => [nome, saldo, max]),
+  ].filter(([, , max]) => max > 0);
+  $('saldos-classe-ficha').innerHTML = principais.map(([nome, saldo, max, unidade]) =>
+    '<div class="ficha-saldo"><span>' + escapar(nome) + '</span><strong>' + saldoRecursoFicha(saldo, max) +
+    (unidade ? ' <small>' + unidade + '</small>' : '') + '</strong></div>').join('');
+  $('saldos-classe-ficha').hidden = !principais.length;
+  $('recursos-ficha').hidden = !principais.length && $('espacos-ficha').hidden;
+}
+
 function renderInicio() {
   $('personagens').innerHTML = [...registros.values()].map(({ id, ficha: dados }) => {
     const regras = calcular(dados);
@@ -286,7 +344,8 @@ function renderInicio() {
     return '<button type="button" class="character-card" data-personagem="' + escapar(id) + '">' +
       '<span class="character-avatar" aria-hidden="true">' + escapar(iniciais) + '</span>' +
       '<span class="character-details"><strong>' + escapar(dados.nome) + '</strong><span>' +
-      escapar(rotuloClasses(regras)) + ' · Nível ' + regras.nivelTotal + '</span></span>' +
+      escapar(rotuloClasses(regras)) + ' · Nível ' + regras.nivelTotal + '</span>' +
+      (contaPrivada ? '<span>' + rotuloCampanha(dados.campanha) + '</span>' : '') + '</span>' +
       '<span class="character-hp">' + icone('heart') + '<span>' + dados.pv + ' / ' + dados.pvMax + ' PV</span></span>' +
       '<span class="character-arrow" aria-hidden="true">›</span></button>';
   }).join('');
@@ -303,28 +362,39 @@ function fonteDaSubclasse(subclasse) {
   return livro ? '<p class="class-book-ref">' + escapar(livro.nome) + '</p>' : '';
 }
 
+function secaoCompendio(titulo, conteudo, aberta = false) {
+  return '<details class="willow-detalhe"' + (aberta ? ' open' : '') + '><summary>' + icone('book') + '<span>' +
+    escapar(titulo) + '</span></summary><div class="willow-detalhe-conteudo">' + conteudo + '</div></details>';
+}
+
 function renderCompendio() {
   const id = $('classe-compendio').value;
   const painel = $('ficha-compendio');
-  if ($('edicao-classes').value === 'livros') {
-    const fontes = referenciasDeSubclasse(id);
-    const artifice = id === 'artifice' ? '<p class="class-book-ref">O Artífice usa a progressão de Tasha’s Cauldron of Everything. ' +
-      '<a href="https://www.dndbeyond.com/posts/908-artificer-101-alchemist-from-tashas-cauldron-of" target="_blank" rel="noopener">Consultar o Alquimista</a>.</p>' : '';
-    painel.innerHTML = artifice + (fontes.length ? '<div class="reference-list">' + fontes.map(item => {
-        const livro = livrosOficiais[item.livro] || livrosDeSubclasses[item.livro];
-        const nome = escapar(livro.nome);
-        const fonte = livro.link ? '<a href="' + livro.link + '" target="_blank" rel="noopener">' + nome + '</a>' : nome;
-        return '<p class="class-book-ref"><strong>' + escapar(item.nome) + '</strong> · ' + fonte +
-          (item.pagina ? ' · PDF p. ' + item.pagina : '') + '</p>';
-      }).join('') + '</div>' : '');
-    return;
-  }
   const classe = classes[id];
   if (!classe) return;
-  painel.innerHTML = '<h3 class="catalog-group">' + escapar(classe.nome) + ' · ' + (id === 'artifice' ? fonteArtifice : 'SRD 5.1') + '</h3>' +
-    renderRecursosDeClasse(classe.features) + (opcionaisDeClasses([{classe:id,nivel:20}]).length?'<h3 class="catalog-group">Características opcionais de Tasha</h3>'+
-      renderRecursosDeClasse(opcionaisDeClasses([{classe:id,nivel:20}]).map(([,op])=>op)):'') + Object.values(classe.subclasses).map(sub =>
-      '<h3 class="catalog-group">' + escapar(sub.nome) + '</h3>' + fonteDaSubclasse(sub) + renderRecursosDeClasse(sub.recursos)).join('');
+  const usaLivros = $('edicao-classes').value === 'livros';
+  const fonteClasse = id === 'artifice' ? fonteArtifice : 'SRD 5.1';
+  const cabecalho = '<div class="panel willow-classe"><div class="willow-ornamento" aria-hidden="true">✦</div><h3>' +
+    escapar(classe.nome) + '</h3>' + (usaLivros ? '' : '<span class="chip">' + escapar(fonteClasse) + '</span>') + '</div>';
+  if (usaLivros) {
+    const porLivro = Map.groupBy(referenciasDeSubclasse(id), item => item.livro);
+    const artifice = id === 'artifice' ? '<p class="panel class-book-ref">O Artífice usa a progressão de Tasha’s Cauldron of Everything. ' +
+      '<a href="https://www.dndbeyond.com/posts/908-artificer-101-alchemist-from-tashas-cauldron-of" target="_blank" rel="noopener">Consultar o Alquimista</a>.</p>' : '';
+    painel.innerHTML = cabecalho + artifice + [...porLivro].map(([idLivro, itens], i) => {
+      const livro = livrosOficiais[idLivro] || livrosDeSubclasses[idLivro];
+      const fonte = livro.link ? '<a class="class-book-ref" href="' + escapar(livro.link) +
+        '" target="_blank" rel="noopener">Consultar livro</a>' : '';
+      return secaoCompendio(livro.nome, fonte + '<ul class="willow-referencias">' + itens.map(item =>
+        '<li><strong>' + escapar(item.nome) + '</strong>' +
+        (item.pagina ? '<span>PDF p. ' + escapar(item.pagina) + '</span>' : '') + '</li>').join('') + '</ul>', i === 0);
+    }).join('') + (!porLivro.size && !artifice ? '<p class="panel empty-list">Nenhuma referência encontrada para esta classe.</p>' : '');
+    return;
+  }
+  const opcionais = opcionaisDeClasses([{ classe: id, nivel: 20 }]).map(([, opcao]) => opcao);
+  painel.innerHTML = cabecalho + secaoCompendio('Habilidades de classe', renderRecursosDeClasse(classe.features), true) +
+    (opcionais.length ? secaoCompendio('Características opcionais de Tasha', renderRecursosDeClasse(opcionais)) : '') +
+    Object.values(classe.subclasses).map(sub =>
+      secaoCompendio(sub.nome, fonteDaSubclasse(sub) + renderRecursosDeClasse(sub.recursos))).join('');
 }
 
 function listarClassesCompendio() {
@@ -351,7 +421,7 @@ function cartaoCanal(r) {
       (!r.nivelPaladino ? botaoRecurso('descansoCurto', 'Descanso curto', ficha.recursos.canal > 0) : ''));
 }
 
-function renderProgressao(r) {
+function renderProgressao(r, reservas) {
   $('painel-paladino').hidden = !r.nivelPaladino;
   if ($('painel-paladino').hidden) return;
   const rsrc = ficha.recursos;
@@ -369,7 +439,7 @@ function renderProgressao(r) {
   }
   lista += '<div class="resource-actions">' + botaoRecurso('descansoCurto', 'Descanso curto', rsrc.canal > 0 || r.armaSagrada ||
     ficha.pactoGasto > 0 || rsrc.efeitos.length > 0 || rsrc.surtoGasto > 0 ||
-    Object.values(estadoDasSubclasses(ficha).recursos).some(rec=>rec.curto&&rec.gasto) || temOpcional(ficha,'armaDedicada') ||
+    Object.values(reservas).some(rec=>rec.curto&&rec.gasto) || temOpcional(ficha,'armaDedicada') ||
     temOpcional(ficha,'exploradorHabil')&&r.porClasse.patrulheiro?.nivel>=10&&ficha.exaustao>0 ||
     r.porClasse.feiticeiro?.nivel === 20 && rsrc.pontosFeiticariaGastos > 0) +
     botaoRecurso('descansoLongo', 'Descanso longo') + '</div>';
@@ -422,12 +492,16 @@ function renderMagias() {
   }
   if (ficha.pactoGasto || ficha.gastos.some((gasto,i)=>gasto>0&&r.slots[i]))
     slots += '<button type="button" class="button subtle" data-descanso="longo">Descanso longo</button>';
-  $('slots').innerHTML = editavel && origem === 'ficha' ? slots : '';
+  $('espacos-grimorio').hidden = !(editavel && origem === 'ficha' && slots);
+  $('slots').innerHTML = $('espacos-grimorio').hidden ? '' : slots;
   const somenteLivro = $('livro-magias').value;
   const filtroClasse = $('classe-catalogo-magias').value;
   const filtroSubclasse = $('subclasse-catalogo-magias').value;
   const opcoes = origem === 'ficha' ? catalogo : magias;
   const circulo = $('circulo-filtro').value;
+  const quantidadeFiltros = [somenteLivro, filtroClasse, filtroSubclasse, circulo, editavel && $('so-preparadas').checked].filter(Boolean).length;
+  $('filtros-magias-ativos').hidden = !quantidadeFiltros;
+  $('filtros-magias-ativos').textContent = quantidadeFiltros === 1 ? '1 filtro ativo' : quantidadeFiltros + ' filtros ativos';
   const permitido = magia => magiaNosLivros(ficha.livrosFicha,magia);
   const filtradas = opcoes.filter(magia => (!circulo || Number(circulo) === magia.nivel) &&
     (!somenteLivro||livrosDaMagia(magia).includes(somenteLivro))&&magiaAtendeAcesso(magia,filtroClasse,filtroSubclasse)&&
@@ -2084,14 +2158,28 @@ function renderEconomia() {
   $('texto-botao-acao').textContent = turno?.aplicado ? 'Turno encerrado' :
     agirNoSurto && !usandoPocao ? 'Rolar ação de Surto' :
     acao && !agirNoSurto ? 'Ação já usada neste turno' : usandoPocao ? 'Usar poção' : 'Rolar ação';
-  const acoes = [['Ação', acao], ['Ação bônus', bonus]];
-  if (!$('simular-reacao').hidden || turno?.reacao) acoes.push(['Reação', nomeDaOpcao(turno?.reacao?.id)]);
-  if (ativa || turno?.velocidade) acoes.push(['Ação de Velocidade', acoesDeVelocidade[turno?.velocidade?.id]]);
-  if (turno?.surtoAtivado) acoes.push([turno.surtoSelvagemMF?'Ação extra de Magia Selvagem':'Ação de Surto',
-    turno.acaoSurto?.acao === 'arma' ? 'Atacar' : nomeDaOpcao(turno.acaoSurto?.acao)]);
-  $('economia').innerHTML = acoes.map(([rotulo, uso]) =>
-    '<div><strong>' + rotulo + '</strong><span class="' + (uso || bloqueadas ? 'usada' : 'disponivel') + '">' +
-      (uso ? 'Usada · ' + uso : surpresa.bloqueada ? rotulo==='Ação bônus'&&surpresa.podeFuria?'Apenas Fúria':'Indisponível por surpresa' : tumba ? 'Indisponível por Tumba de Levistus' : letargia ? 'Indisponível por letargia' : turno?.aplicado ? 'Não usada' : 'Disponível') + '</span></div>').join('');
+  const acoes = [
+    ['Ação', 'swords', turno?.acao, acao, true],
+    ['Ação bônus', 'spark', turno?.bonus, bonus, $('acao-bonus').options.length > 1],
+    ['Reação', 'shield', turno?.reacao, nomeDaOpcao(turno?.reacao?.id), !$('simular-reacao').hidden],
+  ];
+  if (ativa || turno?.velocidade) acoes.push(['Ação de Velocidade', 'flash', turno?.velocidade, acoesDeVelocidade[turno?.velocidade?.id], true]);
+  if (turno?.surtoAtivado) acoes.push([turno.surtoSelvagemMF ? 'Ação extra de Magia Selvagem' : 'Ação de Surto',
+    'flash', turno.acaoSurto, turno.acaoSurto?.acao === 'arma' ? 'Atacar' : nomeDaOpcao(turno.acaoSurto?.acao), true]);
+  const motivo = tumba ? 'Tumba de Levistus' : letargia ? 'Letargia' : surpresa.bloqueada ? 'Surpresa' : '';
+  const html = acoes.map(([rotulo, iconeNome, gasto, uso, temOpcoes]) => {
+    const apenasFuria = rotulo === 'Ação bônus' && surpresa.podeFuria && !tumba && !letargia;
+    const [estado, texto, detalhe] = gasto ? ['usada', 'Usada', uso] :
+      turno?.aplicado ? ['encerrada', 'Não usada'] :
+      apenasFuria ? ['disponivel', 'Apenas Fúria'] :
+      motivo ? ['bloqueada', 'Bloqueada', motivo] :
+      temOpcoes ? ['disponivel', 'Disponível'] : ['sem-opcoes', 'Sem opção'];
+    return '<div class="turno-acao" data-estado="' + estado + '"><strong>' + icone(iconeNome) + escapar(rotulo) + '</strong>' +
+      '<span class="turno-acao-estado">' + escapar(texto) + '</span>' +
+      (detalhe ? '<span class="turno-acao-detalhe" title="' + escapar(detalhe) +
+        '"><span class="visually-hidden"> · </span>' + escapar(detalhe) + '</span>' : '') + '</div>';
+  }).join('');
+  if ($('economia').innerHTML !== html) $('economia').innerHTML = html;
 }
 
 function renderRecursosTurno() {
@@ -2432,13 +2520,19 @@ function renderEfeitos() {
 function linhaResultado(linha, cura = false) {
   const dano = !cura && (!linha.estado || linha.dano);
   const estado = linha.estado ?? (linha.acerto === undefined ? '' : !linha.acerto ? 'Errou' : linha.critico ? 'Crítico' : 'Acertou');
-  const valor = linha.valor + (cura ? ' PV de cura' : ' de dano') + (linha.tipo ? ' ' + linha.tipo : '');
-  return '<div class="result-line"><strong>' + escapar(linha.nome) + '</strong>' +
+  const unidade = (cura ? ' PV de cura' : ' de dano') + (linha.tipo ? ' ' + linha.tipo : '');
+  return '<div class="result-line"><div class="turno-rolagem"><strong>' + escapar(linha.nome) + '</strong>' +
     (estado ? ' · <b' + (estado === 'Errou' ? ' class="miss"' : '') + '>' + escapar(estado) + '</b>' : '') +
-    (!linha.estado && linha.total !== undefined ? ' · ' + linha.total : '') +
-    (cura || dano ? ' · ' + escapar(valor) : '') +
-    (linha.curaExtra ? ' · ' + linha.curaExtra + ' PV de cura' : '') +
-    '<small>' + (linha.tituloDano ? escapar(linha.tituloDano) + ' · ' : '') + escapar(linha.detalhe) + '</small></div>';
+    (!linha.estado && linha.total !== undefined ? ' · ' + linha.total : '') + '</div>' +
+    (cura || dano ? '<div class="turno-valor' + (cura ? ' turno-valor-cura' : '') + '"><strong>' + linha.valor +
+      '</strong><span>' + escapar(unidade) + '</span></div>' : '') +
+    '<small>' + (linha.curaExtra ? linha.curaExtra + ' PV de cura · ' : '') +
+    (linha.tituloDano ? escapar(linha.tituloDano) + ' · ' : '') + escapar(linha.detalhe) + '</small></div>';
+}
+
+function renderDanoTurno(dano) {
+  const total = String(dano);
+  if ($('dano-turno-total').textContent !== total) $('dano-turno-total').textContent = total;
 }
 
 function renderResultado() {
@@ -2555,6 +2649,7 @@ function renderResultado() {
   const testeMorte = podeTesteMorte ?
     '<button class="button subtle" type="button" id="teste-morte">Rolar teste contra a morte</button>':'';
   if (!turno) {
+    renderDanoTurno(0);
     $('resultado').innerHTML = '<div class="result-empty"><span class="result-icon">' + icone('dice') +
       '</span><div><h3>Resultado do turno</h3><p>Escolha uma ação ou ação bônus para ver o efeito.</p></div></div>' +
       (efeitos.tumbaLevistus?'<button class="button subtle" id="avancar-tumba" type="button">Passar o turno incapacitado</button>':'')+
@@ -2578,6 +2673,7 @@ function renderResultado() {
     .filter(linha => !linha.estado || linha.dano);
   const refletiu = recebidos.reduce((total,linha)=>total+(linha.reflexo||0)+(linha.reflexoPsi?.valor||0)+(linha.reflexoConquista?.valor||0),0);
   const danoTotal = linhasDeDano.reduce((soma, linha) => soma + linha.valor, bonus+refletiu);
+  renderDanoTurno(danoTotal);
   const curaTotal = (turno.cura ? total : 0) + (bonusUsado?.cura || 0) +
     (surto?.cura ? surto.linhas.reduce((soma,linha)=>soma+linha.valor,0) : 0) +
     (turno.curaOutra || 0) + (bonusUsado?.curaOutra || 0) + (surto?.curaOutra || 0) +
@@ -2586,8 +2682,11 @@ function renderResultado() {
   const ataquePendente = acaoAtual?.rapidoPendente || acaoAtual?.ataqueConfig;
   const continuar = temAtaquePendente(acaoAtual) && !estadoVelocidade(ficha,turno).letargia;
   const usarZephyr = continuar && efeitosSimulados().some(item => item.original === 'Zephyr Strike' && !item.buff.estado);
-  const descricao = [linhasDeDano.length || bonus || refletiu ? danoTotal + ' de dano total' : '',
-    turno.cura || bonusUsado?.cura !== undefined || curaTotal ? curaTotal + ' de cura rolada' : ''].filter(Boolean).join(' · ');
+  const totais = [
+    [danoTotal, 'de dano total', linhasDeDano.length || bonus || refletiu],
+    [curaTotal, 'de cura rolada', turno.cura || bonusUsado?.cura !== undefined || curaTotal],
+  ].filter(([, , mostrar]) => mostrar).map(([valor, rotulo]) =>
+    '<div class="turno-placar"><strong>' + valor + '</strong><span> ' + rotulo + '</span></div>').join('');
   const controles = turno.aplicado ? '<button class="button primary" type="button" id="reiniciar-turno">'+
     (turno.reacao?.turnoExtra && ficha.recursos.subclasses.efeitos.turnoAntesMorte || ficha.recursos.subclasses.efeitos.reflexosLadrao?
       'Iniciar turno extra':'Nova rodada')+'</button>' :
@@ -2595,7 +2694,8 @@ function renderResultado() {
       reacao || velocidade || turno.surtoAtivado || turno.testeMorte || turno.surpresa || turno.moveuPersonagem || danos.length || recebidos.length ?
       '<button class="button primary" type="button" id="aplicar">Confirmar turno</button>' : '') +
       testeMorte+'<button class="button subtle" type="button" id="reiniciar-turno">Recomeçar prévia</button>';
-  $('resultado').innerHTML = '<div class="result-total"><h3>Resultado do turno</h3>' + (descricao ? '<strong>' + descricao + '</strong>' : '') + '</div>' +
+  $('resultado').innerHTML = '<div class="result-total"><h3>Resultado do turno</h3></div>' +
+    (totais ? '<div class="turno-placares">' + totais + '</div>' : '') +
     (sobrevivente ? '<p>Recupera '+sobrevivente+' PV no início do turno por uma habilidade de subclasse.</p>' : '')+
     (ficha.falhasMorte || ficha.sucessosMorte ? '<p>Testes contra a morte · '+ficha.falhasMorte+' falha(s) e '+ficha.sucessosMorte+' sucesso(s).</p>' : '')+
     (turno.testeMorte ? '<p>'+escapar(turno.testeMorte.nota)+'</p>' : '')+
@@ -2792,16 +2892,19 @@ const telasDoPersonagem = ['ficha', 'inventario', 'magias', 'diario', 'turno'];
 function navegar() {
   const hash = location.hash.slice(1);
   const vista = hash === 'compendio' || (ativo && telasDoPersonagem.includes(hash)) ? hash : 'inicio';
+  document.body.dataset.tela = vista;
   for (const tela of ['inicio', ...telasDoPersonagem, 'compendio']) {
     $(tela).hidden = tela !== vista;
   }
-  $('heroi').hidden = vista === 'inicio' || !ativo;
+  const vendoPersonagem = Boolean(ativo) && telasDoPersonagem.includes(vista);
+  $('heroi').hidden = !vendoPersonagem;
+  $('subir-nivel').hidden = vista !== 'ficha';
   $('conteudo-personagem').hidden = vista === 'inicio';
-  $('avatar').hidden = vista === 'inicio' || !ativo;
+  $('avatar').hidden = !vendoPersonagem;
   if (vista === 'diario') renderDiario();
   document.querySelectorAll('[data-tab]').forEach(el => {
     const ativo = el.dataset.tab === vista;
-    el.hidden = !registros.size && telasDoPersonagem.includes(el.dataset.tab);
+    el.hidden = (vista === 'inicio' || !registros.size) && telasDoPersonagem.includes(el.dataset.tab);
     el.classList.toggle('active', ativo);
     if (ativo) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
   });
@@ -2835,8 +2938,8 @@ $('personagens').addEventListener('click', ev => {
   const botao = ev.target.closest('[data-personagem]');
   if (botao) abrirPersonagem(botao.dataset.personagem);
 });
-window.addEventListener('hashchange', navegar);
-document.querySelectorAll('[data-tab],[data-go],.brand').forEach(el => el.addEventListener('click', ev => {
+if (!leituraMestre) window.addEventListener('hashchange', navegar);
+if (!leituraMestre) document.querySelectorAll('[data-tab],[data-go],.brand').forEach(el => el.addEventListener('click', ev => {
   ev.preventDefault();
   history.pushState(null, '', el.getAttribute('href'));
   navegar();
@@ -2847,7 +2950,8 @@ document.querySelectorAll('[data-tab],[data-go],.brand').forEach(el => el.addEve
 const opcoesClasses = Object.entries(classes).map(([id, classe]) => opcao(id, classe.nome)).join('');
 $('classes').innerHTML = opcoesClasses;
 const fontesDoEditor=new Set(['ldj',...magias.flatMap(livrosDaMagia),...Object.entries(classes).flatMap(([id,c])=>
-  [...livrosDaClasse(id),...Object.entries(c.subclasses).flatMap(([chave,sub])=>livrosDaSubclasse(chave,sub))])]);
+  [...livrosDaClasse(id),...Object.entries(c.subclasses).flatMap(([chave,sub])=>livrosDaSubclasse(chave,sub))]),
+  ...Object.entries(racas2014).flatMap(([id,raca])=>variantesDeRaca(id).map(([, variante])=>livroDaVariante(raca,variante)))]);
 const livrosDoEditor=Object.entries(livrosDaFicha).filter(([id])=>fontesDoEditor.has(id));
 $('opcoes-livros-ficha').innerHTML=livrosDoEditor.map(([id,livro])=>'<label class="check-row"><input type="checkbox" data-livro-ficha value="'+id+'"'+
   (id==='ldj'?' checked disabled':'')+'> '+escapar(livro.nome)+'</label>').join('');
@@ -2889,6 +2993,22 @@ for (const campoArma of ['vinculo1','vinculo2']) formulario.elements.namedItem(c
   opcao('','Sem arma vinculada')+$('armas').innerHTML;
 const dialogo = $('dialogo');
 const campo = nome => formulario.elements.namedItem(nome);
+
+function explicarCampanha() {
+  const id = campo('campanha').value;
+  const mesa = campanhas.find(item => item.id === id);
+  $('ajuda-campanha').textContent = mesa
+    ? 'Ao salvar, ' + mesa.mestre + ' poderá consultar a ficha. Só você pode editar e ler seu diário.'
+    : id === 'sem' ? 'Apenas você terá acesso a esta ficha.' : 'Escolha uma mesa ou selecione Sem campanha.';
+}
+
+if (contaPrivada) {
+  $('campo-campanha').hidden = false;
+  campo('campanha').disabled = false;
+  campo('campanha').innerHTML = '<option value="" disabled>Selecione uma opção</option>' +
+    campanhas.map(item => opcao(item.id, rotuloCampanha(item.id))).join('') + opcao('sem', 'Sem campanha');
+  campo('campanha').addEventListener('change', explicarCampanha);
+}
 let classesSalvasNoEditor = new Map();
 let magiasNoEditor = new Map();
 let escolhasDeMagiaSalvas = new Set();
@@ -2928,7 +3048,8 @@ function regrasDaPrevia() {
   const dados=Object.fromEntries(new FormData(formulario));
   const [principal,...adicionais]=comporEditor().map(item=>({...item,magias:magiasNoEditor.get(item.classe)||[]}));
   const rascunho=normalizar({...anterior,...dados,...principal,multiclasse:adicionais,
-    livrosFicha:livrosNoEditor(),
+    livrosFicha:livrosNoEditor(), raca:racasUI.ler(), pvAutomatico:campo('pvAutomatico').checked, pvRobusto:campo('pvRobusto').checked,
+    calcularPVDraconico: campo('calcularPVDraconico')?.checked === true,
     usaArmadura:campo('usaArmadura').checked, usaEscudo:campo('usaEscudo').checked,
     armaduraPesada:campo('armaduraPesada').checked,armaduraMedia:campo('armaduraMedia').checked,usaArmaSozinha:campo('usaArmaSozinha').checked,
     estilosGuerreiro:[dados.estiloGuerreiro1,dados.estiloGuerreiro2].filter(Boolean),manobraEstilo:dados.manobraEstilo,
@@ -2944,7 +3065,19 @@ function atualizarPreviaFicha() {
     const entrada=campo(id);
     $('mod-editor-'+id).textContent=entrada.value&&entrada.validity.valid?sinal(modificador(entrada.valueAsNumber)):'—';
   }
-  const {regras}=regrasDaPrevia();
+  const automatico = campo('pvAutomatico').checked;
+  campo('pvMax').readOnly = automatico;
+  $('campo-pv-robusto').hidden = !automatico;
+  const draconico = campo('calcularPVDraconico');
+  if (draconico) exibirCampo(draconico.parentElement, !automatico);
+  const {rascunho,regras}=regrasDaPrevia();
+  if (automatico) {
+    if (campo('pv').value && campo('pv').validity.valid) {
+      campo('pv').value = pvReferencia.atual > 0 ?
+        Math.max(0, Math.min(rascunho.pvMax, pvReferencia.atual + rascunho.pvMax - pvReferencia.maximo)) : 0;
+    }
+    campo('pvMax').value = rascunho.pvMax;
+  }
   const linhas=[['Proficiência',sinal(regras.prof)],['Classe de Armadura',regras.armadura],['Iniciativa',sinal(regras.iniciativa)],
     [regras.arma.nome,sinal(regras.acerto+(regras.armaSagrada?regras.bonusSagrada:0))+' para acertar · '+regras.dadoDano+' '+sinal(regras.bonusDano)],
     ...regras.classesAtivas.filter(c=>c.cd!==null).map(c=>['Magias de '+c.classe.nome,'CD '+c.cd+' · '+sinal(c.acertoMagia)+' para acertar'])];
@@ -3390,15 +3523,45 @@ function atualizarEscolhasMP(monge,patrulheiro){
   }
 }
 function fichaNova() {
-  return { ...normalizar({ classe: 'paladino', nivel: 1, arma: 'adaga', ca: 10, pv: 10, pvMax: 10, magias: [],livrosFicha:['ldj'],
+  return { ...normalizar({ classe: 'paladino', nivel: 1, arma: 'adaga', ca: 10, pv: 10, pvMax: 10, pvAutomatico: true, magias: [],livrosFicha:['ldj'],
     ...Object.fromEntries(atributos.map(([id]) => [id, 10])) }), nome: '' };
 }
 
-function abrirEditor(nova = false) {
+let retratoNoEditor = '';
+let selecaoRetrato = 0;
+let pvReferencia;
+
+function atualizarRetratoEditor() {
+  exibirRetrato('retrato-previa', retratoNoEditor);
+  $('remover-retrato').hidden = !retratoNoEditor;
+}
+
+function fichaParaSubirNivel(classe) {
+  const dados = { ...ficha,
+    nivel: ficha.nivel + Number(ficha.classe === classe),
+    multiclasse: ficha.multiclasse.map(item => item.classe === classe ? { ...item, nivel: item.nivel + 1 } : item),
+  };
+  if (!dados.pvAutomatico) {
+    const bonusRacial = Number(dados.raca?.id === 'anao' && dados.raca.variante === 'colinas');
+    const ganho = ganhoDePV(classe, dados.con) + bonusRacial + 2 * Number(dados.pvRobusto);
+    dados.pvMax = Math.min(999, dados.pvMax + ganho);
+    if (dados.pv > 0) dados.pv = Math.min(dados.pvMax, dados.pv + ganho);
+  }
+  return dados;
+}
+
+function abrirEditor(nova = false, subirClasse = '') {
   if (!nova && !ativo) return;
   criandoFicha = nova;
   entradaEmCurso = true;
-  const dados = nova ? fichaNova() : ficha;
+  const dados = nova ? fichaNova() : subirClasse ? fichaParaSubirNivel(subirClasse) : ficha;
+  pvReferencia = { atual: dados.pv, maximo: dados.pvMax };
+  selecaoRetrato++;
+  retratoNoEditor = dados.retrato;
+  $('arquivo-retrato').value = '';
+  $('aviso-retrato').hidden = true;
+  $('salvar-ficha').disabled = false;
+  atualizarRetratoEditor();
   classesSalvasNoEditor=new Map(nova?[]:classesDaFicha(dados).map(item=>[item.classe,item]));
   magiasNoEditor=new Map(classesDaFicha(dados).map(item=>[item.classe,[...item.magias]]));
   escolhasDeMagiaSalvas=new Set([...dados.escolhasCB.truques,...dados.escolhasCB.maestrias,...dados.escolhasCB.segredos,
@@ -3406,6 +3569,7 @@ function abrirEditor(nova = false) {
     ...dados.escolhasCombate.truquesPatrulheiro,dados.escolhasCombate.itemArmazenado,dados.escolhasDBA.truqueTerra,...Object.values(dados.escolhasMF.trocas)]);
   for(const el of caixasDeLivros()) el.checked=dados.livrosFicha===null||dados.livrosFicha.includes(el.value);
   resumoDosLivros();
+  racasUI.abrir(dados.raca);
   $('livros-ficha').open=false;
   $('classes').innerHTML=opcoesClasses;
   delete $('classes').dataset.opcoes;
@@ -3455,15 +3619,22 @@ function abrirEditor(nova = false) {
     ...Object.fromEntries(cb.truques.map((m,i)=>['cb-truque'+i,m])),
     ...Object.fromEntries(cb.maestrias.map(id=>['cb-maestria'+magias.find(m=>m.id===id)?.nivel,id])),
     ...Object.fromEntries(cb.segredos.map((m,i)=>['cb-segredo'+i,m]))};
-  $('titulo-editar').textContent = nova ? 'Novo personagem' : 'Editar ficha';
-  $('salvar-ficha').textContent = nova ? 'Criar personagem' : 'Salvar ficha';
+  $('titulo-editar').textContent = nova ? 'Novo personagem' : subirClasse ?
+    'Subir para o nível ' + classesDaFicha(dados).reduce((total, item) => total + item.nivel, 0) : 'Editar ficha';
+  $('salvar-ficha').textContent = nova ? 'Criar personagem' : subirClasse ? 'Confirmar nível' : 'Salvar ficha';
   campo('nome').setCustomValidity('');
   [...formulario.elements].filter(el => el.name && Object.hasOwn(dados, el.name) && el.type !== 'checkbox').forEach(el => { el.value = dados[el.name]; });
+  if (contaPrivada) {
+    campo('campanha').value = nova ? '' : dados.campanha || 'sem';
+    explicarCampanha();
+  }
   campo('usaArmadura').checked = dados.usaArmadura;
   campo('armaduraPesada').checked = dados.armaduraPesada;
   campo('armaduraMedia').checked = dados.armaduraMedia;
   campo('usaEscudo').checked = dados.usaEscudo;
   campo('usaArmaSozinha').checked = dados.usaArmaSozinha;
+  campo('pvAutomatico').checked = dados.pvAutomatico;
+  campo('pvRobusto').checked = dados.pvRobusto;
   $('opcoes-metamagias').querySelectorAll('input').forEach(el => { el.checked = dados.metamagias.includes(el.value); });
   $('classes-adicionais').replaceChildren();
   dados.multiclasse.forEach(adicionarClasse);
@@ -3480,13 +3651,13 @@ function abrirEditor(nova = false) {
   campo('manobraEstilo').value = dados.manobraEstilo;
   atualizarCamposClasse(dados.subclasse);
   dialogo.showModal();
-}
-$('classes').addEventListener('change', () => {
-  if (criandoFicha && Number(campo('nivel').value) === 1 && campo('pv').value === campo('pvMax').value) {
-    campo('pv').value = campo('pvMax').value = classes[campo('classe').value].dado;
+  if (subirClasse) {
+    const nivelEscolhido = subirClasse === dados.classe ? campo('nivel') :
+      [...$('classes-adicionais').children].find(linha => lerClasseAdicional(linha).classe === subirClasse)?.querySelector('[data-nivel]');
+    nivelEscolhido?.focus();
   }
-  atualizarCamposClasse();
-});
+}
+$('classes').addEventListener('change', () => atualizarCamposClasse());
 campo('nivel').addEventListener('input', () => atualizarCamposClasse());
 $('estilos').addEventListener('change', () => atualizarCamposClasse());
 for (const nome of ['estiloGuerreiro1','estiloGuerreiro2']) campo(nome).addEventListener('change',()=>atualizarCamposClasse());
@@ -3517,6 +3688,7 @@ $('classes-adicionais').addEventListener('click', ev => {
 });
 function atualizarLivrosEditor() {
   resumoDosLivros();
+  racasUI.atualizar();
   const livros=livrosNoEditor();
   for(const [classe,ids] of magiasNoEditor) {
     const salvas=classesSalvasNoEditor.get(classe)?.magias||[];
@@ -3551,16 +3723,75 @@ $('magias-selecionadas-editor').addEventListener('click',ev=>{
 });
 formulario.addEventListener('input', ev=>{
   $('erro-multiclasse').hidden=true;
-  if(ev.target.matches('#editar-atributos input,[name="arma"],[name="bonusArma"],[name="ca"],[name="pv"],[name="usaArmadura"],[name="usaEscudo"],[name="armaduraPesada"],[name="armaduraMedia"],[name="usaArmaSozinha"],select[name="cb-estilo"],select[name="estilo-patrulheiro"],[data-infusao] input,[data-infusao] select'))
+  if (ev.target.matches('[name="pv"],[name="pvMax"]') && campo('pv').value && campo('pvMax').value &&
+    campo('pv').validity.valid && campo('pvMax').validity.valid)
+    pvReferencia = { atual: campo('pv').valueAsNumber, maximo: campo('pvMax').valueAsNumber };
+  if(ev.target.matches('#editar-atributos input,[name="arma"],[name="bonusArma"],[name="ca"],[name="pv"],[name="pvAutomatico"],[name="pvRobusto"],[name="calcularPVDraconico"],[name="usaArmadura"],[name="usaEscudo"],[name="armaduraPesada"],[name="armaduraMedia"],[name="usaArmaSozinha"],select[name="cb-estilo"],select[name="estilo-patrulheiro"],[data-infusao] input,[data-infusao] select'))
     atualizarPreviaFicha();
 });
+for (const id of ['raca-editor', 'variante-raca-editor']) $(id).addEventListener('change', atualizarPreviaFicha);
+
+$('arquivo-retrato').addEventListener('change', async ev => {
+  const arquivo = ev.target.files[0];
+  if (!arquivo) return;
+  const atual = ++selecaoRetrato;
+  $('aviso-retrato').hidden = true;
+  $('salvar-ficha').disabled = true;
+  try {
+    const retrato = await prepararRetrato(arquivo);
+    if (atual !== selecaoRetrato) return;
+    retratoNoEditor = retrato;
+    atualizarRetratoEditor();
+  } catch (erro) {
+    if (atual === selecaoRetrato) {
+      $('aviso-retrato').textContent = erro.message;
+      $('aviso-retrato').hidden = false;
+    }
+  } finally {
+    if (atual === selecaoRetrato) {
+      $('arquivo-retrato').value = '';
+      $('salvar-ficha').disabled = false;
+    }
+  }
+});
+$('remover-retrato').addEventListener('click', () => {
+  selecaoRetrato++;
+  retratoNoEditor = '';
+  $('arquivo-retrato').value = '';
+  $('aviso-retrato').hidden = true;
+  $('salvar-ficha').disabled = false;
+  atualizarRetratoEditor();
+});
+
+const dialogoNivel = $('dialogo-nivel');
+const classeDoNivel = $('classe-subir-nivel');
+$('subir-nivel').addEventListener('click', () => {
+  if (!ativo || $('subir-nivel').disabled) return;
+  const composicao = classesDaFicha(ficha);
+  if (composicao.length === 1) return abrirEditor(false, composicao[0].classe);
+  classeDoNivel.innerHTML = composicao.map(item => opcao(item.classe,
+    escapar(classes[item.classe].nome) + ' · nível ' + item.nivel + ' → ' + (item.nivel + 1))).join('');
+  dialogoNivel.showModal();
+});
+$('cancelar-subir-nivel').addEventListener('click', () => dialogoNivel.close());
+$('form-subir-nivel').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const classe = classeDoNivel.value;
+  const composicao = classesDaFicha(ficha);
+  if (!ativo || !composicao.some(item => item.classe === classe) ||
+    composicao.reduce((total, item) => total + item.nivel, 0) >= 20) return;
+  dialogoNivel.close();
+  abrirEditor(false, classe);
+});
+
 $('editar').addEventListener('click', () => abrirEditor());
 $('avatar').addEventListener('click', () => abrirEditor());
 $('novo-personagem').addEventListener('click', () => abrirEditor(true));
 ['fechar', 'cancelar'].forEach(id => $(id).addEventListener('click', () => dialogo.close()));
-dialogo.addEventListener('close', () => { entradaEmCurso = false; });
+dialogo.addEventListener('close', () => { entradaEmCurso = false; selecaoRetrato++; });
 formulario.addEventListener('submit', ev => {
   ev.preventDefault();
+  if ($('salvar-ficha').disabled) return;
   const novos = Object.fromEntries(new FormData(formulario));
   if (!novos.nome.trim()) {
     campo('nome').setCustomValidity('Informe o nome do personagem.');
@@ -3627,7 +3858,8 @@ formulario.addEventListener('submit', ev => {
     (quantidade, i, slots) => i === slots.length - 1 ? Math.min(quantidade, usosPacto) : 0);
   const infusoesSolicitadas=lerInfusoes(novos);
   const editada = normalizar({
-    ...anterior, ...novos, ...principal, multiclasse,livrosFicha:livrosNoEditor(),recursos,gastos,pactoGasto: temBruxo && multiclasse.length ? usosPacto : 0,
+    ...anterior, ...novos, ...principal, raca:racasUI.ler(), retrato:retratoNoEditor, pvAutomatico:campo('pvAutomatico').checked,
+    pvRobusto:campo('pvRobusto').checked, multiclasse,livrosFicha:livrosNoEditor(),recursos,gastos,pactoGasto: temBruxo && multiclasse.length ? usosPacto : 0,
     opcionaisTasha:{habilitadas:new FormData(formulario).getAll('opcionalTasha'),periciaExplorador:novos['pericia-explorador-tasha']},
     usaArmadura: campo('usaArmadura').checked,
     usaEscudo:campo('usaEscudo').checked,
@@ -3674,6 +3906,13 @@ formulario.addEventListener('submit', ev => {
     aviso.textContent='Revise o limite de infusões, o tipo do item e onde foi aplicado. Cada item elegível recebe uma única infusão.';
     aviso.hidden=false;
     aviso.scrollIntoView({block:'nearest'});
+    return;
+  }
+  if (new TextEncoder().encode(corpoFicha(registros.get(ativo)?.revisao ?? null, JSON.stringify(editada))).length > limiteEnvioFicha) {
+    const aviso = $('erro-multiclasse');
+    aviso.textContent = 'A ficha ultrapassou o limite de salvamento. Reduza o retrato ou o conteúdo da ficha.';
+    aviso.hidden = false;
+    aviso.scrollIntoView({ block: 'nearest' });
     return;
   }
   dialogo.close();
@@ -3751,6 +3990,11 @@ $('ficha').addEventListener('click', ev => {
 
 $('acao').addEventListener('change', () => { mensagem = ''; renderResultado(); });
 $('acao-bonus').addEventListener('change', () => { mensagem = ''; renderResultado(); });
+$('ver-resultado-turno').addEventListener('click', () => {
+  const resultado = $('resultado');
+  resultado.focus({ preventScroll: true });
+  resultado.scrollIntoView({ block: 'start' });
+});
 $('acao-velocidade').innerHTML = Object.entries(acoesDeVelocidade).map(([id,nome])=>opcao(id,nome)).join('');
 $('acao-velocidade').addEventListener('change',renderVelocidade);
 $('arma-velocidade').addEventListener('change',renderVelocidade);
@@ -4270,11 +4514,58 @@ $('resultado').addEventListener('click', ev => {
   renderResultado();
   ($(focar) || $('proximo-ataque') || $('aplicar'))?.focus();
 });
-window.addEventListener('focus', abrirNuvem);
-window.addEventListener('online', abrirNuvem);
-navegar();
-renderizar();
-listarClassesCompendio();
-atualizarStatus();
-void abrirNuvem();
+function mostrarFichaDoMestre() {
+  const leitura = JSON.parse(leituraMestre.content.textContent);
+  ficha = normalizar(leitura.ficha);
+  document.title = ficha.nome + ' · Área do Mestre';
+  document.body.dataset.tela = 'ficha';
+  document.querySelector('.brand').href = '/mesa#inicio';
+  document.querySelector('.nav').innerHTML = '<a href="/mestre">‹ Área do Mestre</a><a href="/mesa#inicio">Meus personagens</a>';
+  $('inicio').hidden = true;
+  $('avatar').hidden = true;
+  $('heroi').hidden = false;
+  $('conteudo-personagem').hidden = false;
+  $('ficha').hidden = false;
+  renderFicha();
+  renderEfeitos();
+  document.querySelectorAll('.heroi-acoes, #ficha .resource-actions, #ficha button, #ficha [data-go]').forEach(el => el.remove());
+  $('salvamento').textContent = 'Somente leitura · Jogador ' + leitura.usuario;
+  const atualizar = document.createElement('a');
+  atualizar.className = 'button subtle';
+  atualizar.href = location.href;
+  atualizar.textContent = 'Atualizar ficha';
+  $('salvamento').after(atualizar);
+
+  const regras = calcular(ficha);
+  const grupos = regras.classesAtivas.map(({ id, classe }) => {
+    const preparadas = catalogoPersonagem(ficha, regras, id)
+      .filter(magia => estaPreparada(ficha, regras, magia.id, id))
+      .sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome, 'pt-BR'));
+    if (!preparadas.length) return '';
+    return '<h4>' + escapar(classe.nome) + '</h4><div class="reference-list">' +
+      preparadas.map(magia => '<details><summary>' + (magia.nivel ? magia.nivel + 'º círculo' : 'Truque') +
+        ' · ' + escapar(magia.nome) + '</summary><p>' + escapar(magia.descricao || magia.efeito) + '</p></details>').join('') + '</div>';
+  }).join('');
+  if (grupos) $('detalhe-ataques-ficha').insertAdjacentHTML('afterend',
+    '<details class="willow-detalhe"><summary>' + icone('book') + 'Magias da ficha</summary>' +
+    '<div class="willow-detalhe-conteudo">' + grupos + '</div></details>');
+}
+
+if (contaPrivada) {
+  window.addEventListener('pageshow', evento => { if (evento.persisted) location.reload(); });
+  window.addEventListener('beforeunload', evento => {
+    if ([...registros.values()].some(registro => registro.pendente)) evento.preventDefault();
+  });
+}
+if (leituraMestre) {
+  mostrarFichaDoMestre();
+} else {
+  window.addEventListener('focus', abrirNuvem);
+  window.addEventListener('online', abrirNuvem);
+  navegar();
+  renderizar();
+  listarClassesCompendio();
+  atualizarStatus();
+  void abrirNuvem();
+}
 

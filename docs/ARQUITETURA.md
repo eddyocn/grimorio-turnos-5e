@@ -14,6 +14,7 @@ O navegador carrega [`public/mesa.html`](../public/mesa.html), a folha de estilo
 | Mudança | Ponto de partida |
 | --- | --- |
 | Ajustar o cadastro ou a visualização da ficha | `mesa.html` e `mesa.mjs` para os campos. `normalizar` e `calcular`, em `regras.mjs`, para o formato e os cálculos. |
+| Ajustar raças ou traços raciais | `racas-2014.mjs` registra variantes, livros, características, nível mínimo e escolhas aplicáveis. `racas-ui.mjs` usa os livros da campanha no editor e apresenta o perfil selecionado na ficha. |
 | Adicionar ou corrigir uma entrada de magia | `compendio-srd.mjs`, `referencias-oficiais.mjs` e `descricoes-magias.mjs` para os dados correspondentes. `acessos-magias-2014.mjs` para classes e acessos opcionais. Aproveite o cadastro existente quando a magia foi republicada. |
 | Corrigir dano, melhoria ou controle | `dano-perfis-2014.mjs` e `dano-magias.mjs` para dano direto ou por evento. `dano-buffs.mjs` para bônus ligados a ataques. `condicoes-combate-2014.mjs` para condições e seus efeitos nos dados. |
 | Corrigir uma habilidade de classe | Catálogo de classes e subclasses para os requisitos e a exibição. Módulos da classe e `regras.mjs` para gatilhos, custos, duração, limite e resolução. `mesa.mjs` para conectar a habilidade ao controle apropriado. |
@@ -27,6 +28,10 @@ IDs de classe, subclasse, magia e personagem fazem parte dos dados gravados. Pre
 
 A chave atual no navegador é `grimorio-personagens-v2`. A chave `grimorio-ficha-v1` é lida para recuperar fichas antigas. O navegador mantém uma cópia enquanto a sincronização estiver indisponível. O inventário grava itens, carteira e seleção da arma dentro da ficha, com a mesma revisão usada pelo diário e pelos demais dados do personagem.
 
+A escolha racial é gravada em `raca`, que guarda o identificador, a variante, o tamanho e a estação quando aplicável. A API protege essa escolha de atualizações enviadas por clientes antigos que ainda omitem o campo.
+
+`regras.mjs` calcula os PV máximos durante a normalização quando `pvAutomatico` está ativo. A prévia do editor usa as mesmas regras, e **Subir nível** preenche a revisão da ficha antes da gravação. `retrato.mjs` lê a imagem local no navegador e salva um JPEG com tamanho limitado junto à ficha. A proporção original é preservada no arquivo e o cabeçalho recorta a imagem conforme a tela.
+
 Na publicação hospedada, [`/api/ficha`](../app/api/ficha/route.ts) usa a identidade fornecida pela camada de autenticação do ChatGPT Sites. As duas tabelas em [`drizzle/`](../drizzle/) guardam a ficha histórica e os personagens adicionais, respectivamente. A API usa uma revisão para cada gravação e retorna `409` quando outra versão já foi salva. Em um servidor próprio, a integração com a nuvem exige uma camada de autenticação confiável e configuração do D1. O modo local do navegador já funciona com o servidor de desenvolvimento.
 
 | Operação | Comportamento |
@@ -35,6 +40,16 @@ Na publicação hospedada, [`/api/ficha`](../app/api/ficha/route.ts) usa a ident
 | `GET /api/ficha` | Lê a ficha histórica da conta. |
 | `POST /api/ficha?id=<uuid>` | Cadastra um personagem com `revisao: null` no JSON enviado. |
 | `PUT /api/ficha?id=<uuid>` | Atualiza o personagem usando a revisão conhecida pelo navegador. O ID `principal` identifica a ficha histórica. |
+
+## Modo com contas privadas
+
+`servidor/contas.mjs` serve a mesma Mesa no Node.js e vincula a API de fichas a uma sessão verificada. O identificador da conta incluído na página vale apenas com a sessão correspondente, o que bloqueia gravações de uma aba que ficou aberta ao trocar de conta no mesmo navegador. O modo de contas lê e salva fichas no servidor. A consulta e a gravação combinam o dono com o identificador da ficha e, nas atualizações, com sua revisão.
+
+`servidor/contas-db.mjs` guarda senhas derivadas com scrypt, sessões expiradas por tempo e convites que só podem ser usados uma vez. Somente a conta administradora cria usuários ou gera links de redefinição. A redefinição efetivada encerra as sessões antigas daquela conta. O banco fica em `.grimorio-dados/` por padrão. Quando existe `DATABASE_URL`, o adaptador em `servidor/armazenamento.mjs` conecta ao PostgreSQL com um pool limitado e verifica o certificado nas conexões remotas. O serviço no Render exige esse endereço.
+
+`public/campanhas.mjs` define as mesas disponíveis. A coluna `personagens.campanha` acompanha a ficha na mesma gravação. A tabela `mestres` associa cada campanha a uma conta pelo ID. O servidor verifica o vínculo nas consultas de lista e detalhe em `GET /mestre`. A página de leitura usa o mesmo painel de atributos e habilidades, recebe a ficha sem o diário e fica fora da fila de salvamento. A rota de gravação continua vinculada ao dono da sessão.
+
+Os formulários usam um código assinado e vinculado ao cookie do navegador e à sessão nas páginas privadas. Assim, o convite e o login funcionam quando o navegador omite a origem, com validação do código em cada envio.
 
 ## Build e hospedagem
 

@@ -3,18 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#15111a">
+  <meta name="theme-color" content="#121225">
   <meta name="description" content="Ficha calculada, grimório e simulador de turnos para D&D 5e.">
-  <title>Grimório — Mesa de aventureiros</title>
+  <title>Grimório do Willow</title>
+  <link rel="icon" type="image/webp" href="./willow-emblema.webp">
   <link rel="stylesheet" href="./mesa.css">
+  <link rel="stylesheet" href="./willow.css">
 </head>
-<body>
+<body data-tela="inicio">
+  <!-- leitura-mestre -->
   <a class="skip" href="#principal">Pular para o conteúdo</a>
   <header class="topbar">
     <div class="top-inner">
-      <a class="brand" href="#inicio" aria-label="Grimório, tela inicial"><span class="brand-mark" data-icon="brand"></span><span>Grimório</span></a>
+      <a class="brand willow-brand" href="#inicio" aria-label="Grimório do Willow, Personagens">
+        <img src="./willow-emblema.webp" alt="" width="46" height="46">
+        <span>Grimório do Willow</span>
+      </a>
       <nav class="nav" aria-label="Seções">
         <a href="#inicio" data-tab="inicio" class="active"><span data-icon="group"></span>Personagens</a>
+        <!-- acesso-mestre -->
         <a href="#ficha" data-tab="ficha"><span data-icon="user"></span>Ficha</a>
         <a href="#inventario" data-tab="inventario"><span data-icon="bag"></span>Inventário</a>
         <a href="#magias" data-tab="magias"><span data-icon="book"></span>Magias</a>
@@ -22,83 +29,137 @@
         <a href="#turno" data-tab="turno"><span data-icon="swords"></span>Simulador</a>
         <a href="#compendio" data-tab="compendio"><span data-icon="badge"></span>Compêndio</a>
       </nav>
-      <div class="top-meta"><span class="edition"><span data-icon="spark"></span>5e · 2014</span><button class="avatar" type="button" id="avatar" aria-label="Editar personagem"></button></div>
+      <div class="top-meta"><span class="edition"><span data-icon="spark"></span>5e · 2014</span><button class="avatar" type="button" id="avatar" aria-label="Editar personagem"></button><!-- controles-conta --></div>
     </div>
   </header>
   <main id="principal" class="layout">
-    <section id="inicio" aria-labelledby="titulo-inicio">
-      <div class="hero home-hero">
-        <div class="hero-content">
+    <section id="inicio" class="willow-inicio" aria-labelledby="titulo-inicio">
+      <div class="willow-paisagem">
+        <img src="./willow-ceu-na-agua.webp" alt="Willow, um sapo de chapéu e capa estrelada, boia tranquilo num lago que reflete o céu noturno." fetchpriority="high">
+        <div class="willow-paisagem-conteudo">
+          <div class="willow-ornamento" aria-hidden="true">✦</div>
           <h1 id="titulo-inicio">Seus personagens</h1>
-          <button class="button primary" id="novo-personagem" type="button"><span data-icon="plus"></span>Novo personagem</button>
+          <button class="button primary willow-acao" id="novo-personagem" type="button"><span data-icon="plus"></span>Novo personagem</button>
         </div>
       </div>
       <div class="character-list-area">
         <span id="salvamento-inicio" class="save-state" role="status"></span>
         <div id="personagens" class="character-list"></div>
-        <p id="sem-personagens" class="panel character-empty">Crie um personagem para montar a ficha, preparar magias e simular turnos.</p>
+        <div id="sem-personagens" class="character-empty willow-vazio">
+          <span aria-hidden="true">☾</span>
+          <p>Crie seu primeiro personagem para começar.</p>
+        </div>
       </div>
     </section>
     <section id="heroi" class="hero" aria-labelledby="nome-heroi" hidden>
+      <img id="retrato-personagem" class="heroi-imagem" alt="" hidden>
       <div class="hero-content">
-        <div id="classe-heroi" class="hero-class"></div>
-        <h1 id="nome-heroi">Aldren Valecobre</h1>
-        <button class="button subtle" id="editar" type="button"><span data-icon="edit"></span>Editar ficha</button>
+        <div class="heroi-identidade">
+          <h1 id="nome-heroi">Aldren Valecobre</h1>
+          <div id="classe-heroi" class="hero-class"></div>
+          <div id="campanha-heroi" class="hero-class" hidden></div>
+        </div>
+        <div class="heroi-acoes">
+          <button class="button primary willow-acao" id="subir-nivel" type="button" hidden><span data-icon="plus"></span>Subir nível</button>
+          <button class="button subtle" id="editar" type="button"><span data-icon="edit"></span>Editar ficha</button>
+        </div>
       </div>
     </section>
     <div id="conteudo-personagem" class="character-content" hidden>
       <div>
-        <section id="ficha" aria-labelledby="titulo-ficha" hidden>
-          <div class="section-title"><div><span data-icon="user"></span><h2 id="titulo-ficha">Ficha do personagem</h2></div><span id="salvamento" class="save-state" role="status"></span></div>
-          <div id="resumo" class="summary"></div>
-          <section class="panel equipment-summary" aria-labelledby="titulo-equipamento-ficha">
-            <div class="inventory-heading">
-              <h3 id="titulo-equipamento-ficha">Equipamento</h3>
-              <a class="button subtle" data-go="inventario" href="#inventario">Abrir inventário</a>
-            </div>
-            <dl id="equipamento-ficha" class="equipment-list"></dl>
-            <p id="ca-equipamento-ficha" class="selected-action equipment-ca"></p>
-          </section>
-          <section class="panel" aria-labelledby="titulo-moedas-ficha">
-            <div class="inventory-heading">
-              <h3 id="titulo-moedas-ficha">Moedas</h3>
-              <span id="total-moedas-ficha" class="coin-equivalent"></span>
-            </div>
-            <dl id="moedas-ficha" class="coin-summary"></dl>
-          </section>
-          <section id="espacos-ficha" class="panel reservas-magicas" aria-labelledby="titulo-espacos-ficha" hidden>
-            <div class="panel-title"><h3 id="titulo-espacos-ficha">Espaços de magia</h3></div>
-            <div id="saldo-espacos-ficha" class="spell-slots"></div>
-          </section>
-          <section id="efeitos-ficha" class="panel active-effects" aria-label="Efeitos ativos" hidden></section>
-          <section class="panel attributes" aria-labelledby="titulo-atributos">
-            <div class="panel-title"><h3 id="titulo-atributos">Atributos</h3></div>
-            <div id="atributos" class="attribute-grid"></div>
-          </section>
-          <section class="panel" aria-labelledby="titulo-habilidades">
-            <div class="panel-title"><h3 id="titulo-habilidades">Ataques e habilidades</h3></div>
-            <div id="habilidades"></div>
-          </section>
-          <section id="painel-paladino" class="panel" aria-labelledby="titulo-progressao" hidden>
-            <div class="panel-title"><h3 id="titulo-progressao">Progressão do paladino</h3></div>
-            <div id="recursos-paladino" class="class-resources"></div>
-            <details id="detalhes-progressao" class="progression"><summary>Habilidades desbloqueadas</summary><div id="progressao"></div></details>
-          </section>
-          <section id="painel-classe" class="panel" aria-labelledby="titulo-classe" hidden>
-            <div class="panel-title"><h3 id="titulo-classe">Habilidades desbloqueadas</h3></div>
-            <div id="ficha-classe"></div>
-          </section>
-        </section>
-        <section id="inventario" aria-labelledby="titulo-inventario" hidden>
-          <div class="section-title inventory-heading">
-            <div><span data-icon="bag"></span><h2 id="titulo-inventario">Inventário</h2></div>
-            <button class="button primary" id="novo-item" type="button"><span data-icon="plus"></span>Novo item</button>
+        <section id="ficha" class="willow-ficha" aria-labelledby="titulo-ficha" hidden>
+          <div class="ficha-cabecalho">
+            <h2 id="titulo-ficha" class="visually-hidden">Ficha do personagem</h2>
+            <span id="salvamento" class="save-state" role="status"></span>
           </div>
-          <p id="salvamento-inventario" class="save-state" role="status"></p>
+          <div id="resumo" class="summary"></div>
+          <div class="ficha-prioridades">
+            <section class="ficha-painel attributes" aria-labelledby="titulo-atributos">
+              <h3 id="titulo-atributos" class="ficha-titulo"><span data-icon="badge"></span>Atributos</h3>
+              <div id="atributos" class="attribute-grid"></div>
+            </section>
+            <section id="recursos-ficha" class="ficha-painel" aria-labelledby="titulo-recursos-ficha" hidden>
+              <h3 id="titulo-recursos-ficha" class="ficha-titulo"><span data-icon="spark"></span>Recursos</h3>
+              <div id="saldos-classe-ficha" class="ficha-saldos" hidden></div>
+              <div id="espacos-ficha" class="reservas-magicas ficha-espacos" hidden>
+                <h4>Espaços de magia</h4>
+                <div id="saldo-espacos-ficha" class="spell-slots"></div>
+              </div>
+            </section>
+          </div>
+          <section id="efeitos-ficha" class="panel active-effects ficha-painel" aria-label="Efeitos ativos" hidden></section>
+          <div class="ficha-detalhes">
+            <details class="willow-detalhe" id="detalhe-ataques-ficha">
+              <summary><span data-icon="swords"></span><span>Ataques e habilidades</span></summary>
+              <div class="willow-detalhe-conteudo" id="habilidades"></div>
+            </details>
+            <details id="painel-raca" class="willow-detalhe" hidden>
+              <summary><span data-icon="user"></span><span>Raça<small id="nome-raca-ficha"></small></span></summary>
+              <div class="willow-detalhe-conteudo">
+                <span id="fonte-raca-ficha" class="chip"></span>
+                <dl id="dados-raca-ficha" class="racial-facts"></dl>
+                <div id="detalhes-raca-ficha">
+                  <h4>Traços raciais</h4>
+                  <div id="tracos-raca-ficha"></div>
+                </div>
+              </div>
+            </details>
+            <details class="willow-detalhe" id="detalhe-equipamento-ficha">
+              <summary><span data-icon="bag"></span><span>Equipamento</span></summary>
+              <div class="willow-detalhe-conteudo">
+                <dl id="equipamento-ficha" class="equipment-list"></dl>
+                <p id="ca-equipamento-ficha" class="selected-action equipment-ca"></p>
+                <a class="button subtle" data-go="inventario" href="#inventario">Abrir inventário</a>
+              </div>
+            </details>
+            <details class="willow-detalhe" id="detalhe-moedas-ficha">
+              <summary><span data-icon="coins"></span><span>Moedas<small id="total-moedas-ficha"></small></span></summary>
+              <div class="willow-detalhe-conteudo"><dl id="moedas-ficha" class="coin-summary"></dl></div>
+            </details>
+            <details id="painel-paladino" class="willow-detalhe" hidden>
+              <summary><span data-icon="shield"></span><span>Progressão do paladino</span></summary>
+              <div class="willow-detalhe-conteudo">
+                <div id="recursos-paladino" class="class-resources"></div>
+                <details class="progression"><summary>Habilidades desbloqueadas</summary><div id="progressao"></div></details>
+              </div>
+            </details>
+            <details id="painel-classe" class="willow-detalhe" hidden>
+              <summary><span data-icon="book"></span><span>Classes e subclasses</span></summary>
+              <div id="ficha-classe" class="willow-detalhe-conteudo"></div>
+            </details>
+          </div>
+        </section>
+        <section id="inventario" class="willow-pagina" aria-labelledby="titulo-inventario" hidden>
+          <div class="section-title willow-titulo-pagina">
+            <div><span data-icon="bag"></span><h2 id="titulo-inventario">Inventário</h2></div>
+            <button class="button primary willow-acao" id="novo-item" type="button"><span data-icon="plus"></span>Novo item</button>
+          </div>
+          <div class="willow-mensagens">
+            <p id="salvamento-inventario" class="save-state" role="status"></p>
+            <p id="aviso-inventario" class="turn-announcement" role="status"></p>
+          </div>
           <div class="inventory-grid">
+            <div class="inventory-sidebar">
+              <details id="equipados-inventario" class="willow-detalhe">
+                <summary><span data-icon="shield"></span><span>Equipamento ativo<small id="ca-equipamento-inventario"></small></span></summary>
+                <div class="willow-detalhe-conteudo">
+                  <dl id="equipamento-inventario" class="equipment-list"></dl>
+                  <label class="check-row"><input id="ativar-ca-inventario" type="checkbox"> Calcular CA pelo equipamento</label>
+                </div>
+              </details>
+              <details id="moedas-inventario" class="willow-detalhe">
+                <summary><span data-icon="coins"></span><span>Moedas<small>Equivalente em ouro · <strong id="total-moedas"></strong></small></span></summary>
+                <form id="form-moedas" class="willow-detalhe-conteudo">
+                  <div class="coin-fields" id="campos-moedas"></div>
+                  <button type="submit" class="button subtle">Salvar moedas</button>
+                  <p id="moedas-erro" class="form-error" role="alert" hidden></p>
+                </form>
+              </details>
+            </div>
             <section class="panel" aria-labelledby="titulo-itens-inventario">
               <div class="inventory-heading">
-                <h3 id="titulo-itens-inventario">Mochila</h3><span id="contagem-itens" class="selected-action"></span>
+                <h3 id="titulo-itens-inventario" class="ficha-titulo"><span data-icon="bag"></span>Mochila</h3>
+                <span id="contagem-itens" class="willow-contagem"></span>
               </div>
               <div class="inventory-filters">
                 <label class="search"><span data-icon="search"></span><input id="buscar-item" type="search" aria-label="Buscar item" placeholder="Buscar por nome ou descrição"></label>
@@ -108,64 +169,53 @@
               <ul id="lista-inventario" class="inventory-items"></ul>
               <p id="inventario-vazio" class="inventory-empty"></p>
             </section>
-            <div class="inventory-sidebar">
-              <section class="panel" aria-labelledby="titulo-equipados">
-                <div class="inventory-heading"><h3 id="titulo-equipados">Equipado</h3><span data-icon="shield"></span></div>
-                <dl id="equipamento-inventario" class="equipment-list"></dl>
-                <p id="ca-equipamento-inventario" class="selected-action equipment-ca"></p>
-                <label class="check-row"><input id="ativar-ca-inventario" type="checkbox"> Calcular CA pelo equipamento</label>
-              </section>
-              <section class="panel" aria-labelledby="titulo-moedas">
-                <div class="inventory-heading"><h3 id="titulo-moedas">Moedas</h3><span data-icon="coins"></span></div>
-                <form id="form-moedas">
-                  <div class="coin-fields" id="campos-moedas"></div>
-                  <div class="inventory-heading coin-total">
-                    <span>Equivalente em ouro<strong id="total-moedas"></strong></span>
-                    <button type="submit" class="button subtle">Salvar moedas</button>
-                  </div>
-                  <p id="moedas-erro" class="form-error" role="alert" hidden></p>
-                </form>
-              </section>
-            </div>
           </div>
-          <p id="aviso-inventario" class="turn-announcement" role="status"></p>
         </section>
-        <section id="magias" aria-labelledby="titulo-magias" hidden>
-          <div class="section-title"><div><span data-icon="book"></span><h2 id="titulo-magias">Grimório</h2></div><span id="contagem-magias" class="save-state"></span></div>
-          <div class="panel grimorio">
+        <section id="magias" class="willow-pagina" aria-labelledby="titulo-magias" hidden>
+          <div class="section-title willow-titulo-pagina"><div><span data-icon="book"></span><h2 id="titulo-magias">Grimório</h2></div><span id="contagem-magias" class="willow-contagem"></span></div>
+          <section id="espacos-grimorio" class="panel willow-slots" aria-labelledby="titulo-espacos-grimorio" hidden>
+            <h3 id="titulo-espacos-grimorio" class="ficha-titulo"><span data-icon="spark"></span>Espaços de magia</h3>
             <div id="slots" class="spell-slots"></div>
-            <div class="spell-filters">
+          </section>
+          <div class="panel willow-busca-magias">
+            <div class="willow-filtros-principais">
               <label class="search"><span data-icon="search"></span><input id="buscar" type="search" aria-label="Buscar magia" placeholder="Buscar magia…"></label>
-              <label class="only"><input id="so-preparadas" type="checkbox"> Só na ficha</label>
-            </div>
-            <div class="catalog-filters">
               <label class="form-field">Catálogo<select id="origem-magias"><option value="ficha">Magias da ficha</option><option value="completo">Catálogo completo</option></select></label>
-              <label class="form-field">Livro<select id="livro-magias"></select></label>
-              <label class="form-field">Classe<select id="classe-catalogo-magias"></select></label>
-              <label class="form-field">Subclasse<select id="subclasse-catalogo-magias"></select></label>
-              <label class="form-field">Círculo<select id="circulo-filtro"><option value="">Todos</option><option value="0">Truque</option><option value="1">1º</option><option value="2">2º</option><option value="3">3º</option><option value="4">4º</option><option value="5">5º</option><option value="6">6º</option><option value="7">7º</option><option value="8">8º</option><option value="9">9º</option></select></label>
               <label id="classe-magias-campo" class="form-field" hidden>Adicionar à classe da ficha<select id="classe-magias"></select></label>
             </div>
-            <div id="lista-magias"></div>
-            <button id="mais-magias" class="button subtle" type="button" hidden>Mostrar mais</button>
+            <details class="willow-detalhe" id="filtros-magias">
+              <summary><span data-icon="search"></span><span>Filtros<small id="filtros-magias-ativos" hidden></small></span></summary>
+              <div class="willow-detalhe-conteudo">
+                <div class="catalog-filters">
+                  <label class="form-field">Livro<select id="livro-magias"></select></label>
+                  <label class="form-field">Classe<select id="classe-catalogo-magias"></select></label>
+                  <label class="form-field">Subclasse<select id="subclasse-catalogo-magias"></select></label>
+                  <label class="form-field">Círculo<select id="circulo-filtro"><option value="">Todos</option><option value="0">Truque</option><option value="1">1º</option><option value="2">2º</option><option value="3">3º</option><option value="4">4º</option><option value="5">5º</option><option value="6">6º</option><option value="7">7º</option><option value="8">8º</option><option value="9">9º</option></select></label>
+                </div>
+                <label class="only"><input id="so-preparadas" type="checkbox"> Só na ficha</label>
+              </div>
+            </details>
           </div>
+          <div id="lista-magias"></div>
+          <button id="mais-magias" class="button subtle" type="button" hidden>Mostrar mais</button>
         </section>
-        <section id="diario" aria-labelledby="titulo-diario" hidden>
-          <div class="section-title diary-heading">
+        <section id="diario" class="willow-pagina" aria-labelledby="titulo-diario" hidden>
+          <div class="section-title willow-titulo-pagina">
             <div><span data-icon="journal"></span><h2 id="titulo-diario">Diário do jogador</h2></div>
-            <button class="button primary" id="novo-capitulo" type="button"><span data-icon="plus"></span>Novo capítulo</button>
+            <button class="button primary willow-acao" id="novo-capitulo" type="button"><span data-icon="plus"></span>Novo capítulo</button>
           </div>
           <p id="salvamento-diario" class="save-state" role="status"></p>
           <div id="diario-vazio" class="panel diary-empty">
+            <div class="willow-ornamento" aria-hidden="true">✦</div>
             <span data-icon="journal"></span>
             <h3>Nenhum capítulo ainda</h3>
             <p>Crie um capítulo para registrar uma sessão deste personagem.</p>
           </div>
           <div id="diario-conteudo" class="diary-grid" hidden>
-            <section class="panel diary-index" aria-labelledby="titulo-capitulos">
-              <h3 id="titulo-capitulos">Capítulos</h3>
-              <ol id="capitulos-diario" class="diary-list"></ol>
-            </section>
+            <details class="willow-detalhe diary-index" id="indice-diario" open>
+              <summary><span data-icon="journal"></span><span>Capítulos</span></summary>
+              <div class="willow-detalhe-conteudo"><ol id="capitulos-diario" class="diary-list"></ol></div>
+            </details>
             <article id="capitulo-diario" class="panel diary-chapter" aria-labelledby="capitulo-titulo" tabindex="-1">
               <header class="diary-chapter-header">
                 <div><time id="capitulo-data"></time><h3 id="capitulo-titulo"></h3></div>
@@ -176,25 +226,33 @@
             </article>
           </div>
         </section>
-        <section id="compendio" aria-labelledby="titulo-compendio" hidden>
-          <div class="section-title"><div><span data-icon="badge"></span><h2 id="titulo-compendio">Compêndio de classes</h2></div></div>
-          <div class="panel">
+        <section id="compendio" class="willow-pagina" aria-labelledby="titulo-compendio" hidden>
+          <div class="section-title willow-titulo-pagina"><div><span data-icon="badge"></span><h2 id="titulo-compendio">Compêndio de classes</h2></div></div>
+          <div class="panel willow-busca-compendio">
             <div class="catalog-filters">
               <label class="form-field">Fonte das classes<select id="edicao-classes"><option value="2014">Classes jogáveis · 5e 2014</option><option value="livros">Referências dos livros</option></select></label>
               <label class="form-field">Classe<select id="classe-compendio"></select></label>
             </div>
-            <div id="ficha-compendio"></div>
           </div>
+          <div id="ficha-compendio"></div>
         </section>
       </div>
-      <section id="turno" class="simulator" aria-labelledby="titulo-turno" hidden>
+      <section id="turno" class="simulator willow-simulador" aria-labelledby="titulo-turno" hidden>
         <div class="section-title"><div><span data-icon="swords"></span><h2 id="titulo-turno">Simulador de turno</h2></div></div>
+        <div class="turno-painel">
+          <section id="economia" class="turn-budget" aria-label="Ações do turno" aria-live="polite"></section>
+          <div class="turno-dano">
+            <output id="dano-turno-total" aria-labelledby="rotulo-dano-turno">0</output>
+            <div><span id="rotulo-dano-turno">Dano do turno</span>
+              <button id="ver-resultado-turno" type="button" aria-controls="resultado">Ver resultado</button></div>
+          </div>
+        </div>
+        <p class="form-message error-turno" id="aviso-sim" role="alert" hidden></p>
         <div id="arma-inventario-turno" class="panel turn-weapon" hidden>
           <span class="ability-icon" data-icon="swords"></span>
           <label class="form-field">Arma nas rolagens<select id="selecionar-arma-equipada"></select></label>
           <p id="resumo-arma-equipada" class="selected-action"></p>
         </div>
-        <section id="economia" class="turn-budget" aria-label="Ações do turno"></section>
         <section id="espacos-turno" class="panel sim-panel reservas-magicas" aria-labelledby="titulo-espacos-turno" hidden>
           <div class="panel-title"><h3 id="titulo-espacos-turno">Espaços de magia</h3></div>
           <div id="saldo-espacos-turno" class="spell-slots" aria-live="polite"></div>
@@ -258,20 +316,6 @@
           <button class="button primary" type="submit" id="botao-acao"><span data-icon="dice"></span><span id="texto-botao-acao">Rolar ação</span></button>
          </fieldset>
         </form>
-        <form id="simular-reacao" class="panel sim-panel bonus-panel" hidden>
-          <fieldset id="controles-reacao" class="action-controls">
-            <label class="form-field">Reação<select id="acao-reacao"></select></label>
-            <label class="form-field" id="campo-reacao-custo">Espaço de magia<select id="reacao-custo"></select></label>
-            <label class="check-row"><input id="reacao-mesmo-turno" type="checkbox"> A reação acontece no meu turno</label>
-            <div class="selected-action" id="reacao-resumo"></div>
-            <div id="poder-reacao" class="form-row" hidden></div>
-            <div id="marciais-reacao" class="form-row" hidden></div>
-            <div id="buff-reacao" class="form-row" hidden></div>
-            <div id="metamagia-reacao" class="form-row" hidden></div>
-            <div id="dano-reacao" class="damage-controls" hidden></div>
-            <button id="botao-reacao" class="button subtle" type="submit">Usar reação</button>
-          </fieldset>
-        </form>
         <form id="simular-bonus" class="panel sim-panel bonus-panel">
           <fieldset id="controles-bonus" class="action-controls">
             <label class="form-field" for="acao-bonus">Ação bônus<select id="acao-bonus"></select></label>
@@ -293,6 +337,20 @@
             <div id="dano-bonus" class="damage-controls" hidden></div>
             <details id="defesas-bonus" class="spell-description" hidden><summary>Defesas contra o dano dos buffs</summary><div class="form-row"></div></details>
             <button class="button subtle" id="botao-bonus" type="submit"><span data-icon="spark"></span><span id="texto-botao-bonus">Usar ação bônus</span></button>
+          </fieldset>
+        </form>
+        <form id="simular-reacao" class="panel sim-panel bonus-panel" hidden>
+          <fieldset id="controles-reacao" class="action-controls">
+            <label class="form-field">Reação<select id="acao-reacao"></select></label>
+            <label class="form-field" id="campo-reacao-custo">Espaço de magia<select id="reacao-custo"></select></label>
+            <label class="check-row"><input id="reacao-mesmo-turno" type="checkbox"> A reação acontece no meu turno</label>
+            <div class="selected-action" id="reacao-resumo"></div>
+            <div id="poder-reacao" class="form-row" hidden></div>
+            <div id="marciais-reacao" class="form-row" hidden></div>
+            <div id="buff-reacao" class="form-row" hidden></div>
+            <div id="metamagia-reacao" class="form-row" hidden></div>
+            <div id="dano-reacao" class="damage-controls" hidden></div>
+            <button id="botao-reacao" class="button subtle" type="submit">Usar reação</button>
           </fieldset>
         </form>
         <form id="simular-golpe" class="panel sim-panel bonus-panel" aria-labelledby="titulo-golpe" hidden>
@@ -431,24 +489,47 @@
             <button class="button subtle" type="submit">Somar dano ao turno</button>
           </form>
         </details>
-        <p class="form-message error-turno" id="aviso-sim" role="alert" hidden></p>
-        <section id="resultado" class="panel results" aria-label="Resultado do turno"></section>
+        <section id="resultado" class="panel results" aria-label="Resultado do turno" tabindex="-1"></section>
         <p id="aviso-turno" class="turn-announcement" role="status"></p>
       </section>
     </div>
     <footer><a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">SRD 5.1 · Wizards of the Coast LLC</a><span>Dados adaptados sob <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></span><a href="https://github.com/5e-bits/5e-database" target="_blank" rel="noopener">Base do SRD 2014</a><a href="https://github.com/5e-bits/5e-srd-api" target="_blank" rel="noopener">Tradução de 2014</a></footer>
   </main>
-  <dialog id="dialogo" aria-labelledby="titulo-editar">
+  <dialog id="dialogo" class="willow-dialogo" aria-labelledby="titulo-editar">
     <form id="form-ficha" class="edit-form">
       <div class="dialog-head"><h2 id="titulo-editar">Editar ficha</h2><button class="icon-button" type="button" id="fechar" aria-label="Fechar edição"><span data-icon="x"></span></button></div>
       <div class="dialog-content">
         <label class="form-field">Nome<input name="nome" maxlength="50" required></label>
+        <label class="form-field" id="campo-campanha" hidden>Campanha
+          <select name="campanha" disabled required aria-describedby="ajuda-campanha"></select>
+          <small id="ajuda-campanha"></small>
+        </label>
+        <div class="personagem-retrato-editor">
+          <label class="form-field">Imagem do personagem<input id="arquivo-retrato" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="formato-retrato">
+            <small id="formato-retrato">Para preencher o cabeçalho, use de preferência 1200 × 450 px. JPG, PNG ou WebP de até 10 MB. O recorte se adapta à largura da tela.</small>
+          </label>
+          <img id="retrato-previa" class="heroi-imagem-previa" alt="Prévia da imagem do cabeçalho" width="1200" height="450" hidden>
+          <button id="remover-retrato" class="button subtle" type="button" hidden>Remover imagem</button>
+          <p id="aviso-retrato" class="form-message" role="status" hidden></p>
+        </div>
         <details id="livros-ficha" class="editor-livros">
           <summary>Livros da ficha <span id="resumo-livros-ficha"></span></summary>
           <p>Os livros escolhidos filtram as opções novas desta ficha.</p>
           <div id="opcoes-livros-ficha" class="editor-opcoes-livros"></div>
           <button id="alternar-livros-ficha" type="button" class="button subtle">Selecionar todos</button>
         </details>
+        <h3>Raça</h3>
+        <div class="edit-grid">
+          <label class="form-field">Raça<select id="raca-editor"></select></label>
+          <label id="campo-variante-raca" class="form-field" hidden>Variante<select id="variante-raca-editor"></select></label>
+          <label id="campo-tamanho-raca" class="form-field" hidden>Tamanho<select id="tamanho-raca-editor"></select></label>
+          <label id="campo-estacao-raca" class="form-field" hidden>Estação do Eladrin<select id="estacao-raca-editor"></select></label>
+          <p id="raca-livros-ajuda" class="wide selected-action" hidden>Marque os suplementos em Livros da ficha para liberar suas raças e variantes.</p>
+          <div id="previa-raca" class="wide racial-editor-summary" hidden>
+            <dl id="dados-raca-editor" class="racial-facts"></dl>
+            <button id="usar-deslocamento-raca" type="button" class="button subtle"></button>
+          </div>
+        </div>
         <h3>Classe</h3>
         <div class="edit-grid">
           <label class="form-field">Classe inicial<select name="classe" id="classes"></select></label>
@@ -465,14 +546,19 @@
         </div>
         <h3>Atributos</h3>
         <div class="edit-grid attr-edit" id="editar-atributos"></div>
+        <h3>Pontos de vida</h3>
+        <label class="check-row"><input type="checkbox" name="pvAutomatico"><span><strong>Calcular PV máximos automaticamente</strong><small>Usa o dado de vida cheio no 1º nível e o valor fixo da classe nos demais níveis.</small></span></label>
+        <label id="campo-pv-robusto" class="check-row" hidden><input type="checkbox" name="pvRobusto"> Talento Robusto (Tough) · +2 PV por nível</label>
+        <div class="edit-grid">
+          <label class="form-field">PV atuais<input name="pv" type="number" min="0" max="999" required></label>
+          <label class="form-field">PV máximos<input name="pvMax" type="number" min="1" max="999" required></label>
+          <label class="form-field">PV temporários<input name="pvTemp" type="number" min="0" max="999"></label>
+        </div>
         <h3>Equipamento e defesa</h3>
         <div class="edit-grid">
           <label class="form-field wide">Arma da ficha<select name="arma" id="armas"></select><small>Usada quando nenhuma arma do inventário estiver selecionada.</small></label>
           <label class="form-field">Bônus mágico da arma da ficha<input name="bonusArma" type="number" min="0" max="3" required></label>
           <label class="form-field">CA base manual<input name="ca" type="number" min="1" max="40" required><small>Usada quando a CA automática do Inventário estiver desligada.</small></label>
-          <label class="form-field">PV atuais<input name="pv" type="number" min="0" max="999" required></label>
-          <label class="form-field">PV máximos<input name="pvMax" type="number" min="1" max="999" required></label>
-          <label class="form-field">PV temporários<input name="pvTemp" type="number" min="0" max="999"></label>
           <label class="form-field">Deslocamento de caminhada em metros<input name="deslocamento" type="number" min="0" max="120" step="0.5"></label>
         </div>
         <label id="edicao-armadura" class="check-row" hidden><input type="checkbox" name="usaArmadura"><span><strong>Usa armadura</strong><small>Com o estilo Defesa, o +1 é somado à CA base.</small></span></label>
@@ -532,7 +618,19 @@
       <div class="dialog-actions"><button class="button subtle" id="cancelar" type="button">Cancelar</button><button class="button primary" id="salvar-ficha" type="submit">Salvar ficha</button></div>
     </form>
   </dialog>
-  <dialog id="dialogo-diario" class="diary-dialog" aria-labelledby="titulo-editor-diario">
+  <dialog id="dialogo-nivel" class="willow-dialogo" aria-labelledby="titulo-subir-nivel">
+    <form id="form-subir-nivel">
+      <div class="dialog-head"><h2 id="titulo-subir-nivel">Subir nível</h2></div>
+      <div class="dialog-content">
+        <label class="form-field">Classe que recebe o novo nível<select id="classe-subir-nivel" required></select></label>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="button subtle" id="cancelar-subir-nivel">Cancelar</button>
+        <button type="submit" class="button primary">Revisar ficha</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dialogo-diario" class="diary-dialog willow-dialogo" aria-labelledby="titulo-editor-diario">
     <form id="form-diario">
       <h2 id="titulo-editor-diario">Novo capítulo</h2>
       <div class="diary-editor-fields">
@@ -547,7 +645,7 @@
       </footer>
     </form>
   </dialog>
-  <dialog id="dialogo-item" class="inventory-dialog" aria-labelledby="titulo-editor-item">
+  <dialog id="dialogo-item" class="inventory-dialog willow-dialogo" aria-labelledby="titulo-editor-item">
     <form id="form-item">
       <div class="dialog-head">
         <h2 id="titulo-editor-item">Novo item</h2>

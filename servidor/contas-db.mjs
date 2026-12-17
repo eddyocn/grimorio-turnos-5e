@@ -1,0 +1,132 @@
+import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
+import { conectar } from './armazenamento.mjs';
+import { promisify } from 'node:util';
+
+const derivar = promisify(scrypt);
+const hash = valor => createHash('sha256').update(valor).digest('hex');
+const segredo = () => randomBytes(32).toString('base64url');
+const prazoSessao = 60 * 60 * 24 * 30;
+const semana = 60 * 60 * 24 * 7;
+const agora = () => Math.floor(Date.now() / 1000);
+const parametrosSenha = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
+export const normalizarUsuario = nome => nome.trim().toLowerCase();
+export const usuarioValido = nome => /^[a-z0-9][a-z0-9_.-]{2,31}$/.test(nome);
+export const limiteSenha = { minimo: 6, maximo: 128 };
+export const senhaValida = senha => senha.length >= limiteSenha.minimo && senha.length <= limiteSenha.maximo;
+
+async function chaveSenha(senha, sal) {
+  return derivar(senha, sal, 64, parametrosSenha);
+}
+
+export async function abrirBanco(caminho, urlBanco) {
+  const db = await conectar(caminho, urlBanco);
+  const um = async (...args) => (await db.consultar(...args))[0];
+
+  return {
+    fechar: db.fechar,
+    async prepararAdmin(usuario, codigo = segredo()) {
+      const registro = await um(`INSERT INTO contas (id, usuario, admin, convite, vence_convite)
+        VALUES (?, ?, 1, ?, ?) ON CONFLICT(admin) WHERE admin = 1 DO UPDATE
+        SET convite = excluded.convite, vence_convite = excluded.vence_convite
+        WHERE contas.senha IS NULL RETURNING id`, randomUUID(), usuario, hash(codigo), agora() + semana);
+      return registro ? codigo : null;
+    },
+    usuarios() {
+      return db.consultar('SELECT id, usuario, admin, senha IS NOT NULL AS ativo FROM contas ORDER BY usuario');
+    },
+    mestres() {
+      return db.consultar('SELECT campanha, conta FROM mestres');
+    },
+    async definirMestre(campanha, conta) {
+      if (!conta) {
+        await db.consultar('DELETE FROM mestres WHERE campanha = ?', campanha);
+        return true;
+      }
+      return Boolean(await um(`INSERT INTO mestres (campanha, conta)
+        SELECT ?, id FROM contas WHERE id = ?
+        ON CONFLICT(campanha) DO UPDATE SET conta = excluded.conta RETURNING conta`, campanha, conta));
+    },
+    async criarUsuario(usuario) {
+      const token = segredo();
+      const conta = await um(`INSERT INTO contas (id, usuario, convite, vence_convite)
+        VALUES (?, ?, ?, ?) ON CONFLICT(usuario) DO NOTHING RETURNING id`,
+        randomUUID(), usuario, hash(token), agora() + semana);
+      return conta ? token : null;
+    },
+    async redefinir(usuario) {
+      const token = segredo();
+      const conta = await um('UPDATE contas SET convite = ?, vence_convite = ? WHERE usuario = ? AND admin = 0 RETURNING id',
+        hash(token), agora() + semana, usuario);
+      return conta ? token : null;
+    },
+    convite(token) {
+      return um('SELECT id, usuario FROM contas WHERE convite = ? AND vence_convite > ?', hash(token), agora());
+    },
+    async ativar(token, senha) {
+      const conta = await this.convite(token);
+      if (!conta) return false;
+      const sal = randomBytes(16).toString('hex');
+      const chave = await chaveSenha(senha, sal);
+      return db.trocarSenha(`UPDATE contas SET senha = ?, convite = NULL, vence_convite = NULL
+        WHERE id = ? AND convite = ? AND vence_convite > ? RETURNING id`,
+        [sal + ':' + chave.toString('hex'), conta.id, hash(token), agora()]);
+    },
+    async autenticar(usuario, senha) {
+      const conta = await um('SELECT id, senha FROM contas WHERE usuario = ?', usuario);
+      const [sal, esperada] = conta?.senha?.split(':') ?? ['0'.repeat(32), '0'.repeat(128)];
+      const chave = await chaveSenha(senha, sal);
+      if (!timingSafeEqual(chave, Buffer.from(esperada, 'hex')) || !conta?.senha) return null;
+      const token = segredo();
+      await db.consultar('DELETE FROM sessoes WHERE vence <= ?', agora());
+      // Confere a senha novamente depois da derivação assíncrona.
+      const sessao = await um(`INSERT INTO sessoes (token, dono, vence)
+        SELECT ?, id, ? FROM contas WHERE id = ? AND senha = ? RETURNING dono`,
+        hash(token), agora() + prazoSessao, conta.id, conta.senha);
+      return sessao ? { token, prazoSessao } : null;
+    },
+    sessao(token) {
+      return token && um(`SELECT contas.id, usuario, admin,
+        EXISTS (SELECT 1 FROM mestres WHERE conta = contas.id) AS mestre
+        FROM sessoes JOIN contas ON contas.id = dono WHERE token = ? AND vence > ?`, hash(token), agora());
+    },
+    sair(token) { if (token) return db.consultar('DELETE FROM sessoes WHERE token = ?', hash(token)); },
+    async listar(dono) {
+      const itens = await db.consultar('SELECT id, revisao, dados FROM personagens WHERE dono = ? ORDER BY ' + db.ordem, dono);
+      return itens.map(({ id, revisao, dados }) => ({ id, revisao, ficha: JSON.parse(dados) }));
+    },
+    async mesa(mestre) {
+      const itens = await db.consultar(`SELECT m.campanha, p.dono, p.id, c.usuario, p.dados
+        FROM mestres m LEFT JOIN personagens p ON p.campanha = m.campanha
+        LEFT JOIN contas c ON c.id = p.dono WHERE m.conta = ? ORDER BY c.usuario, p.id`, mestre);
+      return itens.map(({ dados, ...item }) => {
+        if (!dados) return item;
+        const { nome, pv, pvMax } = JSON.parse(dados);
+        return { ...item, nome, pv, pvMax };
+      });
+    },
+    async consultarFicha(mestre, dono, id) {
+      const item = await um(`SELECT p.dados, c.usuario FROM personagens p
+        JOIN mestres m ON m.campanha = p.campanha JOIN contas c ON c.id = p.dono
+        WHERE m.conta = ? AND p.dono = ? AND p.id = ?`, mestre, dono, id);
+      if (!item) return null;
+      const ficha = JSON.parse(item.dados);
+      delete ficha.diario;
+      return { ficha, usuario: item.usuario };
+    },
+    async salvar(dono, id, revisao, ficha) {
+      const nova = randomUUID();
+      const dados = JSON.stringify(ficha);
+      const campanha = ficha.campanha || null;
+      if (revisao === null) {
+        const inseriu = await um(`INSERT INTO personagens (dono, id, revisao, dados, campanha)
+          VALUES (?, ?, ?, ?, ?) ON CONFLICT(dono, id) DO NOTHING RETURNING revisao`,
+          dono, id, nova, dados, campanha);
+        if (inseriu) return nova;
+        return (await um('SELECT revisao FROM personagens WHERE dono = ? AND id = ? AND dados = ?', dono, id, dados))?.revisao;
+      }
+      const alterou = await um(`UPDATE personagens SET dados = ?, campanha = ?, revisao = ?
+        WHERE dono = ? AND id = ? AND revisao = ? RETURNING revisao`, dados, campanha, nova, dono, id, revisao);
+      return alterou ? nova : null;
+    },
+  };
+}

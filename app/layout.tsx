@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Grimório",
+  title: "Grimório do Willow",
+  icons: { icon: "/willow-emblema.webp" },
   description: "Ficha calculada, grimório e simulador de turnos de D&D 5e.",
 };
 

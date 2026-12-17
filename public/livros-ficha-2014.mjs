@@ -1,9 +1,11 @@
 import { livrosOficiais } from './referencias-oficiais.mjs';
 import { livrosDeSubclasses } from './subclasses-2014.mjs';
+import { livrosDeRacas } from './racas-2014.mjs';
 
 export const livrosDaFicha = {
   ...livrosOficiais,
   ...livrosDeSubclasses,
+  ...livrosDeRacas,
   eberron:{nome:'Eberron: Rising from the Last War',ano:2019},
 };
 

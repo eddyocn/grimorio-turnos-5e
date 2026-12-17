@@ -1,28 +1,43 @@
-# Grimório de Turnos
+# Grimório do Willow
 
-Aplicação web em português para jogadores de **Dungeons & Dragons 5ª edição (2014)**. Organize vários personagens, consulte magias e habilidades, simule turnos de combate e anote o que aconteceu em cada sessão. A interface funciona no navegador de computador e celular.
+Aplicação web em português para jogadores de **Dungeons & Dragons 5ª edição (2014)**. Organize vários personagens, consulte magias e habilidades, simule turnos de combate e anote o que aconteceu em cada sessão. O tema estelar do druida Willow acompanha a interface no computador e no celular.
 
-[Abrir o Grimório hospedado](https://grimorio-turnos-5e.delightfulknack6.chatgpt.site/mesa) · [Como o código funciona](docs/ARQUITETURA.md) · [Roteiro de verificação](docs/VALIDACAO.md)
+[Versão do ChatGPT Sites](https://grimorio-turnos-5e.delightfulknack6.chatgpt.site/mesa) · [Como o código funciona](docs/ARQUITETURA.md) · [Roteiro de verificação](docs/VALIDACAO.md)
 
 ## O que dá para fazer
 
 | Área | Recursos |
 | --- | --- |
 | **Personagens** | Crie várias fichas e alterne entre elas pela tela inicial. |
-| **Ficha** | Defina classe, subclasse, níveis de multiclasse e atributos. Confira a classe de armadura, os equipamentos ativos, o resumo das moedas, os modificadores, as habilidades e os espaços de magia. |
-| **Inventário** | Cadastre itens por personagem com descrição e quantidade. Busque por texto ou categoria, equipe armas, armaduras e escudos, configure poções de cura e acompanhe a carteira em cinco moedas. |
-| **Grimório** | Alterne entre **Magias da ficha** e **Catálogo completo**. Combine busca por nome com filtros por livro, classe, subclasse e círculo. Consulte as fontes e os acessos de classe, inclusive os que dependem de uma subclasse ou opção de classe. |
-| **Simulador** | Controle ação, ação bônus, reação, movimento e recursos de classe durante o turno. Role ataques, magias e habilidades implementadas e acompanhe dano, concentração, condições, efeitos ativos e ataques de companheiros e criaturas invocadas. |
-| **Diário** | Crie capítulos com título, data e texto. Cada personagem tem seu próprio diário. |
-| **Compêndio** | Consulte progressão, subclasses e habilidades de referência das classes disponíveis. |
+| **Campanhas** | No modo com contas, escolha uma mesa ao criar ou editar a ficha. A Área do Mestre permite consultar as fichas da campanha vinculada à conta. |
+| **Ficha** | Veja PV, CA, iniciativa, proficiência, atributos e recursos no topo. Configure um retrato, calcule os PV automaticamente e use **Subir nível** para revisar a progressão antes de salvar. |
+| **Inventário** | Veja a CA e o equivalente em ouro acima da mochila. Expanda os detalhes para conferir o equipamento ou editar as moedas. Cadastre, busque e equipe itens e configure poções de cura. |
+| **Grimório** | Alterne entre **Magias da ficha** e **Catálogo completo**. Mantenha a busca à vista e expanda os filtros de livro, classe, subclasse e círculo quando precisar. Consulte os espaços de magia e as fontes de cada magia. |
+| **Simulador** | Acompanhe ação, ação bônus, reação e o total de dano num painel que fica à vista ao rolar. O resultado mostra o dano de cada rolagem e a cura em separado. Role ataques, magias e habilidades implementadas e acompanhe os recursos, condições, efeitos e ataques dos companheiros. |
+| **Diário** | Consulte o capítulo aberto e recolha o índice para ler a sessão. Crie capítulos com título, data e texto para cada personagem. |
+| **Compêndio** | Escolha uma classe e percorra a progressão e as subclasses em seções recolhíveis. As referências podem ser consultadas por livro. |
 
 ## Comece pela ficha
 
-1. Em **Personagens**, crie uma ficha. Selecione os livros da campanha, a classe, a subclasse e o nível. Adicione outras classes se o personagem usar multiclasse.
+1. Em **Personagens**, crie uma ficha. Selecione os livros da campanha, a raça, a classe, a subclasse e o nível. Adicione outras classes se o personagem usar multiclasse.
 2. Preencha atributos e equipamento. Os modificadores são calculados a partir dos valores dos atributos. Por exemplo, **Força 18** dá **+4** de modificador. Com uma espada que use Força, entram também a proficiência, se aplicável, e os bônus da arma.
 3. Adicione as magias na edição da ficha. A lista serve para organizar as magias do personagem e aceita quantas você precisar cadastrar. Os espaços por círculo continuam limitando as conjurações que consomem esse recurso no simulador.
 4. Abra a aba **Simulador** para acessar os controles de combate. Configure o alvo e escolha a ação ou habilidade. Um paladino de nível 9, por exemplo, faz dois ataques ao usar a ação **Atacar** por causa de Ataque Extra. Os dois ataques fazem parte da mesma ação.
 5. Depois da sessão, abra **Diário** e registre o capítulo com título, data e anotações.
+
+### Retrato, PV e progressão
+
+Em **Editar ficha → Imagem do personagem**, escolha um JPG, PNG ou WebP de até 10 MB. Use de preferência uma arte horizontal de **1200 × 450 px**. Imagens quadradas também funcionam. O arquivo fica salvo com a ficha e preenche o cabeçalho, com um recorte que se ajusta à tela. Fichas sem imagem exibem o cabeçalho padrão.
+
+As novas fichas calculam os **PV máximos** com o dado de vida cheio no primeiro nível de personagem e o valor fixo da classe nos demais. O cálculo usa a Constituição informada na Ficha e inclui a Tenacidade do Anão das Colinas e a Resiliência Dracônica. Marque **Talento Robusto (Tough)** quando aplicável. Em fichas antigas, habilite **Calcular PV máximos automaticamente** para migrar dos valores manuais. A opção manual permite registrar dados rolados na mesa. [Progressão de 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/step-by-step-characters) · [Regras de multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#HitPointsandHitDice)
+
+Use **Subir nível** na Ficha. Personagens multiclasse escolhem qual classe existente recebe o nível. Na revisão, confira os PV e faça as novas escolhas de atributos, subclasse ou magias conforme o personagem. Confirme para salvar. No modo manual, o editor sugere o ganho fixo, que pode ser ajustado.
+
+## Escolher raça
+
+O **Livro do Jogador de 2014** oferece Humano, Anão, Elfo, Halfling, Draconato, Gnomo, Meio-Elfo, Meio-Orc e Tiefling, com as variantes e ancestralidades correspondentes. Marque o livro oficial desejado em **Livros da ficha** para liberar Dhampir, Hexblood, Reborn, Eladrin, Kenku, Aasimar e as variantes suplementares das raças básicas. A ficha identifica a fonte da variante escolhida. [Raças nas regras de 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races) · [Linhagens de Van Richten](https://www.dndbeyond.com/posts/1014-play-a-dhampir-hexblood-or-reborn-with-rules-from)
+
+Na **Ficha**, consulte tamanho, tipo de criatura, deslocamento, idiomas, ajustes de atributos e traços raciais. As habilidades que exigem um nível mínimo indicam quando são liberadas. Os atributos preenchidos são os valores finais do personagem. Para copiar o deslocamento racial, use o botão na edição da Ficha. O Simulador usa o deslocamento salvo e os demais traços raciais ficam disponíveis para consulta.
 
 ## Rodar na sua máquina
 
@@ -45,6 +60,34 @@ Abra [http://127.0.0.1:5173/mesa.html](http://127.0.0.1:5173/mesa.html). Para ac
 | `npm start` | Abre o build local, depois de `npm run build`. Use o endereço mostrado no terminal e abra `/mesa.html`. |
 
 Em uma cópia local, fichas e diários ficam no armazenamento do navegador. Use o mesmo navegador, perfil e endereço para reencontrar os dados. Limpar os dados do site apaga a cópia local. No ChatGPT Sites, a sincronização usa a conta autenticada e o banco D1. Uma cópia local e a versão hospedada têm armazenamentos separados.
+
+## Testar o login privado
+
+Na raiz do projeto, com Node.js 24, execute:
+
+```sh
+npm run dev:contas
+```
+
+Abra [o login local](http://127.0.0.1:5174/entrar) e clique em **Configurar administrador** para definir a senha inicial do usuário `admin`. A senha deve ter pelo menos 6 caracteres. Entre com essa conta e abra **Usuários → Criar acesso**. Informe um nome de usuário e abra o convite em uma janela privada para testar o primeiro acesso como jogador. Use **Gerar link de redefinição** para recuperar o acesso de um jogador. Cada link vale por sete dias e é encerrado após o uso. Por padrão, as contas e fichas deste modo ficam em `.grimorio-dados/grimorio.sqlite`.
+
+O armazenamento por conta começa com uma lista vazia. Para levar as fichas já criadas na edição do ChatGPT Sites ou na versão que usa o navegador, será necessário um fluxo de exportação e importação. No teste local, os links apontam para o próprio computador. Os convites para os jogadores entram na etapa de publicação.
+
+### Campanhas e Área do Mestre
+
+Em **Usuários → Mestres das campanhas**, vincule a conta de Gostoso a **Curse of Strahd** e a de John a **Descida a Avernus**. Salve cada vínculo. Escolha **Sem acesso atribuído** para revogar o acesso. A permissão depende do vínculo definido pelo administrador, independentemente do nome de usuário.
+
+No primeiro cadastro de cada personagem, escolha uma campanha ou **Sem campanha**. Para mudar a mesa, abra **Editar ficha** e salve a nova escolha. Fichas antigas começam sem campanha. O dono pode editar seus personagens e ler seus diários. O mestre abre **Área do Mestre**, escolhe uma ficha e usa **Atualizar ficha** para consultar os valores mais recentes. A consulta inclui os atributos, recursos, habilidades, magias, moedas e equipamento da ficha. O diário é privado.
+
+## Publicar no Render com Neon
+
+1. Crie um projeto gratuito no Neon com um banco vazio. Em **Connect**, copie a URL PostgreSQL com TLS. Guarde a URL como segredo. [Conexão do Neon](https://neon.com/docs/connect/connect-from-any-app)
+2. Gere um código inicial privado com `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+3. Crie um Blueprint no Render a partir do repositório e do [render.yaml](render.yaml). Preencha `DATABASE_URL` com a URL do Neon e `GRIMORIO_CODIGO_ADMIN` com o código inicial. O Blueprint configura o plano gratuito, Node 24 e uma chave de formulário persistente, com novas publicações manuais. [Configuração do Render](https://render.com/docs/blueprint-spec)
+4. Abra `https://SEU-SERVICO.onrender.com/convite?t=SEU_CODIGO` em particular e defina a senha de `admin`. O código perde a validade ao concluir o cadastro. Entre na conta para criar os convites.
+5. Execute o [roteiro de validação](docs/VALIDACAO.md) antes de distribuir os convites. Guarde backups do banco fora do serviço e teste a restauração em um banco separado. [Backup com pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html)
+
+O serviço usa `npm ci --prefix servidor --omit=dev` e `node servidor/contas.mjs`. O Render fornece `PORT` e `RENDER_EXTERNAL_URL`. Para usar domínio próprio, defina `GRIMORIO_URL` com a origem HTTPS. A primeira visita após inatividade pode demorar cerca de um minuto. As contas e fichas ficam no PostgreSQL. [Limites do plano gratuito](https://render.com/docs/free)
 
 ## Escopo das regras
 

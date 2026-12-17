@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: grimorio-do-willow
+    runtime: node
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --prefix servidor --omit=dev
+    startCommand: node servidor/contas.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        sync: false
+      - key: GRIMORIO_CODIGO_ADMIN
+        sync: false
+      - key: GRIMORIO_CHAVE_FORMULARIO
+        generateValue: true

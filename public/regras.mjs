@@ -1,5 +1,8 @@
 import { estilos, juramentos, progressaoPaladino, truquesClerigo } from './paladino-2014.mjs';
 import { normalizarDiario } from './diario.mjs';
+import { normalizarRaca } from './racas-2014.mjs';
+import { campanhas } from './campanhas.mjs';
+import { normalizarRetrato } from './retrato.mjs';
 import { armaAlternativa, baseArma, bonusArmaFicha, chaveArma, equipamentoDefensivo, itemEmpunhado,
   normalizarInventario, perfilArma, pocoes2014 } from './inventario.mjs';
 import { magiasSrd2014 } from './compendio-srd.mjs';
@@ -219,6 +222,10 @@ const lacaioNecromante = (mago,magia,origem) => (mago?.subclasseId||mago?.subcla
   origem==='mago'&&magia.escola==='Necromancia'&&['Animate Dead','Create Undead','Danse Macabre','Summon Undead'].includes(magia.original);
 
 export const modificador = valor => Math.floor((valor - 10) / 2);
+export function ganhoDePV(classe, constituicao, primeiroNivel = false) {
+  const dado = classes[classe].dado;
+  return Math.max(1, (primeiroNivel ? dado : Math.floor(dado / 2) + 1) + modificador(constituicao));
+}
 export const sinal = valor => valor >= 0 ? '+' + valor : '−' + Math.abs(valor);
 const inteiro = (valor, minimo, maximo, fallback) => {
   const numero = Number(valor);
@@ -304,12 +311,24 @@ export function normalizar(dados = {}) {
   if(!patr||patr.nivel<10||opcionaisTasha.habilitadas.includes('veuNatureza')) delete estadoMarcial.efeitos.camuflagemPatrulheiro;
   const mago = classe==='mago'?{nivel,subclasse}:multiclasse.find(item=>item.classe==='mago');
   const feiticeiro = classe==='feiticeiro'?{nivel,subclasse}:multiclasse.find(item=>item.classe==='feiticeiro');
-  const calcularPVDraconico=dados.calcularPVDraconico===true&&feiticeiro?.subclasse==='draconic-sorcery';
+  const raca = normalizarRaca(dados.raca);
+  const pvAutomatico = dados.pvAutomatico === true;
+  const pvRobusto = dados.pvRobusto === true;
+  const calcularPVDraconico = (pvAutomatico || dados.calcularPVDraconico === true) && feiticeiro?.subclasse === 'draconic-sorcery';
   const pvExtraDraconico=calcularPVDraconico?feiticeiro.nivel:0;
-  const variacaoPV=pvExtraDraconico-inteiro(dados.pvExtraDraconico,0,20,0);
-  const pvMax=inteiro(inteiro(dados.pvMax,1,999,demo.pvMax)+variacaoPV,1,999,demo.pvMax);
+  const maxInformado = inteiro(dados.pvMax, 1, 999, demo.pvMax);
+  let variacaoPV = pvExtraDraconico - inteiro(dados.pvExtraDraconico, 0, 20, 0);
+  if (pvAutomatico) {
+    const con = inteiro(dados.con, 1, 30, demo.con);
+    const bonusPorNivel = 2 * Number(pvRobusto) + Number(raca?.id === 'anao' && raca.variante === 'colinas');
+    const pvClasses = ganhoDePV(classe, con, true) + (nivel - 1) * ganhoDePV(classe, con) + nivel * bonusPorNivel +
+      multiclasse.reduce((total, item) => total + item.nivel * (ganhoDePV(item.classe, con) + bonusPorNivel), 0);
+    variacaoPV = pvClasses + pvExtraDraconico - maxInformado;
+  }
+  const pvMax=inteiro(maxInformado+variacaoPV,1,999,demo.pvMax);
   const informado=inteiro(dados.pv,0,999,pvMax);
-  const pv=informado===0?0:inteiro(informado+(dados.pv===undefined?0:variacaoPV),0,pvMax,pvMax);
+  const ajustePV = dados.pv === undefined || (pvAutomatico && !(Number(dados.pvMax) > 0)) ? 0 : variacaoPV;
+  const pv=informado===0?0:inteiro(informado+ajustePV,0,pvMax,pvMax);
   const estilosGuerreiro = guerreiro ? escolhasValidas(dados.estilosGuerreiro,id=>Object.hasOwn(estilosDeGuerreiro,id) &&
     (!paladino || paladino.nivel<2 || dados.estilo!==id),guerreiro.subclasse==='champion' && guerreiro.nivel>=10 ? 2 : 1) : [];
   const poderesLigados = [
@@ -430,9 +449,11 @@ export function normalizar(dados = {}) {
   return {
     edicao: 2014, nome: String(dados.nome ?? demo.nome).trim().slice(0, 50) || demo.nome, classe, arma,
     nivel, multiclasse, diario: normalizarDiario(dados.diario), livrosFicha: normalizarLivrosFicha(dados.livrosFicha), inventario,
+    campanha: campanhas.some(item => item.id === dados.campanha) ? dados.campanha : '',
+    raca, retrato: normalizarRetrato(dados.retrato),
     bonusArma: inteiro(dados.bonusArma, 0, 3, 0),
     ...Object.fromEntries(atributos.map(([id]) => [id, inteiro(dados[id], 1, 30, demo[id])])),
-    ca: inteiro(dados.ca, 1, 40, demo.ca), pvMax, pv, calcularPVDraconico, pvExtraDraconico,
+    ca: inteiro(dados.ca, 1, 40, demo.ca), pvMax, pv, pvAutomatico, pvRobusto, calcularPVDraconico, pvExtraDraconico,
     pvTemp:inteiro(dados.pvTemp,0,999,0),
     deslocamento:Math.min(120,Math.max(0,Number(dados.deslocamento ?? 9) || 0)),
     falhasMorte:pv>0 ? 0 : inteiro(dados.falhasMorte,0,3,0),
