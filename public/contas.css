@@ -138,3 +138,11 @@ body:has(#leitura-mestre) .nav { display: flex; }
   .topbar .top-inner:has(.minha-conta) { grid-template-columns: minmax(0,1fr); }
   .topbar .top-inner:has(.minha-conta) .top-meta { justify-content: start; }
 }
+
+.escolher-mesa { display: flex; flex-wrap: wrap; gap: 8px; }
+.escolher-mesa a { flex: 1 1 145px; padding: 11px 8px; text-align: center; text-decoration: none; border-radius: 12px; border: 1px solid #806998; }
+.escolher-mesa a[aria-current] { color: #25192c; background: linear-gradient(135deg,#ffe8b8,#d9a66f); font-weight: 700; }
+.escolher-mesa a:hover { border-color: var(--willow-luz); }
+#backup { min-width: 0; }
+#backup .form-conta { line-height: 1.5; font-size: .92rem; }
+#backup .button { white-space: normal; }

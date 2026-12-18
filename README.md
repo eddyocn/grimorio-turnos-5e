@@ -71,7 +71,7 @@ npm run dev:contas
 
 Abra [o login local](http://127.0.0.1:5174/entrar) e clique em **Configurar administrador** para definir a senha inicial do usuário `admin`. A senha deve ter pelo menos 6 caracteres. Entre com essa conta e abra **Usuários → Criar acesso**. Informe um nome de usuário e abra o convite em uma janela privada para testar o primeiro acesso como jogador. Use **Gerar link de redefinição** para recuperar o acesso de um jogador. Cada link vale por sete dias e é encerrado após o uso. Por padrão, as contas e fichas deste modo ficam em `.grimorio-dados/grimorio.sqlite`.
 
-O armazenamento por conta começa com uma lista vazia. Para levar as fichas já criadas na edição do ChatGPT Sites ou na versão que usa o navegador, será necessário um fluxo de exportação e importação. No teste local, os links apontam para o próprio computador. Os convites para os jogadores entram na etapa de publicação.
+O armazenamento por conta começa com uma lista vazia. Para transferir uma ficha entre versões que ofereçam exportação, use o arquivo individual descrito abaixo. No teste local, os links apontam para o próprio computador. Os convites para os jogadores entram na etapa de publicação.
 
 ### Convidados e recuperação de senha
 
@@ -85,7 +85,25 @@ Em **Esqueci minha senha**, informe o usuário e o código, digite e confirme a 
 
 Em **Usuários → Mestres das campanhas**, vincule a conta de Gostoso a **Curse of Strahd** e a de John a **Descida a Avernus**. Salve cada vínculo. Escolha **Sem acesso atribuído** para revogar o acesso. A permissão depende do vínculo definido pelo administrador, independentemente do nome de usuário.
 
-No primeiro cadastro de cada personagem, escolha uma campanha ou **Sem campanha**. Para mudar a mesa, abra **Editar ficha** e salve a nova escolha. Fichas antigas começam sem campanha. O dono pode editar seus personagens e ler seus diários. O mestre abre **Área do Mestre**, escolhe uma ficha e usa **Atualizar ficha** para consultar os valores mais recentes. A consulta inclui os atributos, recursos, habilidades, magias, moedas e equipamento da ficha. O diário é privado.
+No primeiro cadastro de cada personagem, escolha uma campanha ou **Sem campanha**. Para mudar a mesa, abra **Editar ficha** e salve a nova escolha. Fichas antigas começam sem campanha. O dono pode editar seus personagens e ler seus diários. O mestre abre **Área do Mestre**, escolhe uma ficha e usa **Atualizar ficha** para consultar os valores mais recentes. A consulta inclui os atributos, recursos, habilidades, magias, moedas e equipamentos. Abra **Inventário do jogador** para pesquisar itens, conferir descrições, quantidades e filtrar os equipados.
+
+O administrador abre **Campanhas** ou **Usuários → Consultar fichas por campanha** e escolhe uma das duas mesas. Essa tela e a Área do Mestre são de leitura. Nenhuma delas exibe diários ou personagens sem campanha. Somente o dono edita a ficha em **Personagens**.
+
+Na ficha, abra **Magias equipadas** para consultar as escolhas do grimório por classe e círculo, inclusive truques e magias sempre preparadas. Expanda o nome para ver os detalhes.
+
+### Cópias dos jogadores
+
+1. Abra uma ficha própria e clique em **Exportar ficha**. Guarde o arquivo JSON em local privado. Ele contém o diário, retrato, inventário, recursos, efeitos, magias e os demais dados do personagem em texto legível. Aplique o turno antes de exportar se quiser guardar seus resultados.
+2. Em **Personagens → Importar ficha**, selecione o arquivo, confira o personagem e a campanha. Escolher uma campanha dá acesso de leitura ao mestre dela e ao administrador.
+3. Clique em **Importar cópia** e aguarde a confirmação do salvamento. Cada importação cria um personagem com outro ID. O original permanece intacto. O limite de gravação é de 1 MiB por ficha. Essas operações ficam indisponíveis no modo convidado e na consulta das campanhas.
+
+### Backup administrativo
+
+Em **Usuários → Backup administrativo**, confirme a senha do administrador e clique em **Baixar backup criptografado**. Faça isso antes de atualizações e guarde a cópia fora do servidor. O arquivo `.willow` inclui todas as contas, seus papéis, vínculos, fichas salvas e diários privados, inclusive de personagens sem campanha. Ele exclui as credenciais, sessões, convites e códigos de recuperação. Guarde também a senha usada no dia do download em um local seguro separado. Uma senha nova não abre backups antigos.
+
+A restauração é feita pelo terminal em um banco vazio. Para testar em SQLite, rode `node servidor/restaurar.mjs "caminho/backup.willow" ".grimorio-dados/teste.sqlite"`. Para um novo banco PostgreSQL, defina a variável de ambiente privada `GRIMORIO_DESTINO` com a URL desse banco e rode `node servidor/restaurar.mjs "caminho/backup.willow" --postgres`. Digite a senha quando solicitado. A ferramenta recusa bancos que já têm contas.
+
+Para conferir o resultado, inicie uma instância isolada configurando `GRIMORIO_DB` com o caminho restaurado e sem `DATABASE_URL` para SQLite, ou `DATABASE_URL` com o endereço do novo PostgreSQL. No Render, gere um **novo** `GRIMORIO_CODIGO_ADMIN` antes do primeiro acesso ao banco restaurado. Reative o administrador, confira as campanhas e gere novos convites para os jogadores existentes. Mantenha o banco anterior até verificar que tudo está correto.
 
 ## Publicar no Render com Neon
 

@@ -40,7 +40,10 @@
         <div class="willow-paisagem-conteudo">
           <div class="willow-ornamento" aria-hidden="true">✦</div>
           <h1 id="titulo-inicio">Seus personagens</h1>
-          <button class="button primary willow-acao" id="novo-personagem" type="button"><span data-icon="plus"></span>Novo personagem</button>
+          <div class="acoes-personagens">
+            <button class="button primary willow-acao" id="novo-personagem" type="button"><span data-icon="plus"></span>Novo personagem</button>
+            <button class="button subtle" id="importar-ficha" type="button" hidden><span data-icon="upload"></span>Importar ficha</button>
+          </div>
         </div>
       </div>
       <div class="character-list-area">
@@ -71,6 +74,7 @@
         <section id="ficha" class="willow-ficha" aria-labelledby="titulo-ficha" hidden>
           <div class="ficha-cabecalho">
             <h2 id="titulo-ficha" class="visually-hidden">Ficha do personagem</h2>
+            <button class="button subtle" id="exportar-ficha" type="button" hidden><span data-icon="download"></span>Exportar ficha</button>
             <span id="salvamento" class="save-state" role="status"></span>
           </div>
           <div id="resumo" class="summary"></div>
@@ -93,6 +97,17 @@
             <details class="willow-detalhe" id="detalhe-ataques-ficha">
               <summary><span data-icon="swords"></span><span>Ataques e habilidades</span></summary>
               <div class="willow-detalhe-conteudo" id="habilidades"></div>
+            </details>
+            <details class="willow-detalhe" id="detalhe-magias-ficha">
+              <summary><span data-icon="book"></span><span>Magias equipadas<small id="total-magias-ficha"></small></span></summary>
+              <div class="willow-detalhe-conteudo">
+                <div id="magias-ficha"></div>
+                <a class="button subtle" data-go="magias" href="#magias">Abrir grimório</a>
+              </div>
+            </details>
+            <details class="willow-detalhe" id="inventario-mestre" hidden>
+              <summary><span data-icon="bag"></span><span>Inventário do jogador<small>Somente leitura</small></span></summary>
+              <div class="willow-detalhe-conteudo" id="mochila-mestre"></div>
             </details>
             <details id="painel-raca" class="willow-detalhe" hidden>
               <summary><span data-icon="user"></span><span>Raça<small id="nome-raca-ficha"></small></span></summary>
@@ -496,6 +511,28 @@
     </div>
     <footer><a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">SRD 5.1 · Wizards of the Coast LLC</a><span>Dados adaptados sob <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a></span><a href="https://github.com/5e-bits/5e-database" target="_blank" rel="noopener">Base do SRD 2014</a><a href="https://github.com/5e-bits/5e-srd-api" target="_blank" rel="noopener">Tradução de 2014</a></footer>
   </main>
+  <dialog id="dialogo-importar" class="willow-dialogo" aria-labelledby="titulo-importar">
+    <form class="edit-form" id="form-importar">
+      <div class="dialog-head"><h2 id="titulo-importar">Importar ficha</h2></div>
+      <div class="dialog-content">
+        <p>Escolha um arquivo .json exportado pelo Grimório do Willow. A importação cria um novo personagem e mantém a ficha original.</p>
+        <label class="form-field">Arquivo da ficha<input type="file" id="arquivo-ficha" required accept=".json,application/json"></label>
+        <div id="previa-ficha" hidden>
+          <div class="cartao-importar">
+            <span data-icon="user"></span>
+            <div><strong id="nome-importar"></strong><p id="classe-importar"></p><p id="conteudo-importar"></p></div>
+          </div>
+          <label class="form-field" id="rotulo-campanha-importar">Campanha<select id="campanha-importar"></select></label>
+          <p id="aviso-campanha-importar">O mestre da campanha poderá consultar a ficha e o inventário. O diário fica de fora dessa consulta.</p>
+        </div>
+        <p id="erro-importar" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="button subtle" id="cancelar-importar" type="button">Cancelar</button>
+        <button class="button primary" id="confirmar-importar" type="submit" disabled>Importar cópia</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="dialogo" class="willow-dialogo" aria-labelledby="titulo-editar">
     <form id="form-ficha" class="edit-form">
       <div class="dialog-head"><h2 id="titulo-editar">Editar ficha</h2><button class="icon-button" type="button" id="fechar" aria-label="Fechar edição"><span data-icon="x"></span></button></div>

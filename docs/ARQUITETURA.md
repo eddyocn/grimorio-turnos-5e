@@ -47,13 +47,21 @@ Na publicação hospedada, [`/api/ficha`](../app/api/ficha/route.ts) usa a ident
 
 `servidor/contas-db.mjs` guarda senhas derivadas com scrypt, sessões expiradas por tempo e convites que só podem ser usados uma vez. Somente a conta administradora cria usuários ou gera links de redefinição. A redefinição efetivada encerra as sessões antigas daquela conta. O banco fica em `.grimorio-dados/` por padrão. Quando existe `DATABASE_URL`, o adaptador em `servidor/armazenamento.mjs` conecta ao PostgreSQL com um pool limitado e verifica o certificado nas conexões remotas. O serviço no Render exige esse endereço.
 
-`public/campanhas.mjs` define as mesas disponíveis. A coluna `personagens.campanha` acompanha a ficha na mesma gravação. A tabela `mestres` associa cada campanha a uma conta pelo ID. O servidor verifica o vínculo nas consultas de lista e detalhe em `GET /mestre`. A página de leitura usa o mesmo painel de atributos e habilidades, recebe a ficha sem o diário e fica fora da fila de salvamento. A rota de gravação continua vinculada ao dono da sessão.
+`public/campanhas.mjs` define as mesas disponíveis. A coluna `personagens.campanha` acompanha a ficha na mesma gravação. A tabela `mestres` associa cada campanha a uma conta pelo ID. Em `GET /mestre`, a consulta de lista e detalhe restringe os mestres ao vínculo cadastrado. Para o administrador, o servidor aceita apenas uma campanha oficial por vez e verifica o papel na consulta. A busca no inventário usa os itens já recebidos e omite todas as ações de edição. A página de leitura usa o mesmo painel de atributos e habilidades, recebe a ficha sem o diário e fica fora da fila de salvamento. A rota de gravação continua vinculada ao dono da sessão.
 
 O código de recuperação tem 128 bits aleatórios. O banco armazena seu hash SHA-256. A atualização condicional da senha troca o hash de recuperação e cancela convites e sessões na mesma transação. Uma conta criada antes dessa atualização pode cadastrar um código com a senha atual em `/conta`.
 
 A rota `/convidado` entrega a mesa sem identidade de conta. O cliente inicializa uma lista vazia, mantém as fichas na memória e ignora o armazenamento do navegador e a sincronização com a API. O retorno pelo cache de navegação recarrega a mesa.
 
 Os formulários usam um código assinado e vinculado ao cookie do navegador e à sessão nas páginas privadas. Assim, o convite e o login funcionam quando o navegador omite a origem, com validação do código em cada envio.
+
+## Cópias e restauração
+
+`public/ficha-arquivo.mjs` serializa a ficha individual em JSON versionado, sem dados de autenticação. Ao importar, valida a edição e a estrutura, normaliza os dados e mede o tamanho em bytes. A rotina de criação gera um UUID novo e envia a ficha pela mesma API autenticada de personagens. O simulador só altera a ficha depois da confirmação do turno.
+
+`POST /usuarios` com a ação `backup` exige sessão de administrador, proteção do formulário e a senha atual. Uma única instrução SQL seleciona contas sem credenciais, mestres e personagens. `servidor/backup.mjs` deriva a chave com scrypt e usa AES-256-GCM. O arquivo guarda a assinatura de versão WILLOW-1, sal de 16 bytes, vetor de 12 bytes, conteúdo cifrado e etiqueta de autenticação de 16 bytes. A cópia é montada em memória e entregue sem armazenamento em cache. Para bases grandes, mantenha também uma rotina de backup nativo do PostgreSQL.
+
+`servidor/restaurar.mjs` confere a integridade antes de abrir o destino. O adaptador de banco verifica a ausência de contas sob bloqueio e insere os registros em uma única transação. Os IDs, revisões e vínculos são preservados, as datas internas de criação das linhas são novas e o acesso exige reativação. Veja o [procedimento de recuperação](../README.md#backup-administrativo).
 
 ## Build e hospedagem
 

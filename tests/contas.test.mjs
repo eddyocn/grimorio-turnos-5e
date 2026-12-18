@@ -4,6 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { abrirBackup, restaurarBackup } from '../servidor/backup.mjs';
+import { abrirBanco } from '../servidor/contas-db.mjs';
 import { iniciarContas } from '../servidor/contas.mjs';
 
 test('convites, login, fichas privadas e redefinição pela área de usuários', async t => {
@@ -149,13 +151,14 @@ test('convites, login, fichas privadas e redefinição pela área de usuários',
     assert.equal((await vincular('invalida', john)).status, 400);
     assert.equal((await vincular('strahd', gostoso)).status, 303);
     assert.equal((await vincular('avernus', john)).status, 303);
-    assert.equal((await consultar(admin)).status, 403);
+    assert.equal((await consultar(admin)).status, 200);
+    assert.equal((await consultar(admin, '/mestre?campanha=outra')).status, 400);
     assert.match(await (await consultar(gostoso, '/mesa')).text(), /Área do Mestre/);
     assert.match(await (await consultar(john)).text(), /Ainda não há personagens/);
     assert.equal((await criarFicha(a, randomUUID(), { campanha: 'outra' })).status, 400);
     const idMesa = randomUUID();
     const rota = '/mestre?' + new URLSearchParams({ id: idMesa, dono: a.headers['x-grimorio-conta'] });
-    const heroi = { ...ficha, nome: 'Willow & Lua', campanha: 'strahd', diario: [{ titulo: 'Segredo do druida' }] };
+    const heroi = { ...ficha, inventario: { itens: [{ nome: 'Rubi da lua', quantidade: 3 }] }, nome: 'Willow & Lua', campanha: 'strahd', diario: [{ titulo: 'Segredo do druida' }] };
     const inicial = await (await criarFicha(a, idMesa, heroi)).json();
     const mesa = await (await consultar(gostoso)).text();
     assert.match(mesa, /Willow &amp; Lua/);
@@ -163,6 +166,43 @@ test('convites, login, fichas privadas e redefinição pela área de usuários',
     const leitura = await (await consultar(gostoso, rota)).text();
     assert.match(leitura, /id="leitura-mestre"/);
     assert.doesNotMatch(leitura, /Segredo do druida/);
+    assert.match(leitura, /Rubi da lua/);
+    assert.match(await (await consultar(admin, '/mestre?campanha=strahd')).text(), /Willow &amp; Lua/);
+    assert.doesNotMatch(await (await consultar(admin, '/mestre?campanha=avernus')).text(), /Willow &amp; Lua/);
+    const visaoAdmin = await (await consultar(admin, rota + '&campanha=strahd')).text();
+    assert.match(visaoAdmin, /Rubi da lua/);
+    assert.doesNotMatch(visaoAdmin, /Segredo do druida/);
+    assert.equal((await consultar(admin, rota + '&campanha=avernus')).status, 404);
+    assert.equal((await consultar(john, rota + '&campanha=strahd')).status, 404);
+    assert.equal((await pedir(rota, { method: 'POST', headers: admin.headers })).status, 405);
+    assert.equal((await criarFicha(admin, idMesa, ficha, inicial.revisao, 'PUT')).status, 409);
+    const senha = 'senha-admin-de-teste';
+    const baixar = (sessao, senha) => postar('/usuarios', { acao: 'backup', senha }, sessao.cookie);
+    assert.equal((await baixar(gostoso, senha)).status, 403);
+    assert.equal((await baixar(admin, 'invalida')).status, 403);
+    const download = await baixar(admin, senha);
+    assert.equal(download.status, 200);
+    assert.match(download.headers.get('content-disposition'), /attachment;.*\.willow/);
+    assert.match(download.headers.get('cache-control'), /no-store/);
+    const arquivo = Buffer.from(await download.arrayBuffer());
+    assert.ok(!arquivo.includes('Segredo do druida'));
+    const backup = await abrirBackup(arquivo, senha);
+    assert.doesNotMatch(JSON.stringify(backup), /senha-admin-de-teste|recuperacao|convite|token|[a-f0-9]{128}/);
+    await assert.rejects(abrirBackup(arquivo, 'senha-errada'), /incorreta/);
+    const adulterado = Buffer.from(arquivo);
+    adulterado[50] ^= 1;
+    await assert.rejects(abrirBackup(adulterado, senha), /danificado/);
+    const destino = { caminho: join(pasta, 'copia.sqlite') };
+    const resumo = await restaurarBackup(arquivo, senha, destino);
+    assert.equal(resumo.personagens, 2);
+    await assert.rejects(restaurarBackup(arquivo, senha, destino), /vazio/);
+    const copia = await abrirBanco(destino.caminho, destino.urlBanco);
+    try {
+      assert.deepEqual(await copia.listar(a.headers['x-grimorio-conta']), await lista(a));
+      assert.ok((await copia.usuarios()).every(conta => !conta.ativo));
+      assert.equal((await copia.mestres()).length, 2);
+      assert.ok(await copia.prepararAdmin('admin'));
+    } finally { await copia.fechar(); }
     assert.equal((await consultar(john, rota)).status, 404);
     assert.equal((await consultar(a, rota)).status, 403);
     assert.equal((await pedir(rota, { method: 'PUT', headers: gostoso.headers })).status, 405);
@@ -177,6 +217,7 @@ test('convites, login, fichas privadas e redefinição pela área de usuários',
     assert.equal((await vincular('avernus', john)).status, 303);
     assert.equal((await criarFicha(a, idMesa, { ...heroi, campanha: '' }, mudou.revisao, 'PUT')).status, 200);
     assert.equal((await consultar(john, rota)).status, 404);
+    assert.equal((await consultar(admin, rota + '&campanha=avernus')).status, 404);
   });
 
   const antesDeReiniciar = await lista(a);

@@ -26,6 +26,12 @@ export async function abrirBanco(caminho, urlBanco) {
   const db = await conectar(caminho, urlBanco);
   const um = async (...args) => (await db.consultar(...args))[0];
 
+  function campanhasPermitidas(conta, campanhaAdmin) {
+    return campanhaAdmin
+      ? { sql: 'SELECT CAST(? AS TEXT) AS campanha FROM contas WHERE id = ? AND admin = 1', parametros: [campanhaAdmin, conta] }
+      : { sql: 'SELECT campanha FROM mestres WHERE conta = ?', parametros: [conta] };
+  }
+
   async function verificarSenha(usuario, senha) {
     const conta = await um('SELECT id, senha FROM contas WHERE usuario = ?', usuario);
     const [sal, esperada] = conta?.senha?.split(':') ?? ['0'.repeat(32), '0'.repeat(128)];
@@ -51,6 +57,21 @@ export async function abrirBanco(caminho, urlBanco) {
         SET convite = excluded.convite, vence_convite = excluded.vence_convite
         WHERE contas.senha IS NULL RETURNING id`, randomUUID(), usuario, hash(codigo), agora() + semana);
       return registro ? codigo : null;
+    },
+    async dadosBackup(usuario, senha, token) {
+      const conta = await verificarSenha(usuario, senha);
+      if (!conta) return null;
+      // Uma só consulta mantém contas, vínculos e fichas no mesmo instante lógico.
+      const linhas = await db.consultar(`WITH autorizado AS (
+        SELECT 1 FROM contas c JOIN sessoes s ON c.id = s.dono
+        WHERE c.id = ? AND c.admin = 1 AND c.senha = ? AND s.token = ? AND s.vence > ?
+      )
+      SELECT 'conta' AS tipo, id, usuario AS nome, CAST(admin AS TEXT) AS valor,
+        CAST(NULL AS TEXT) AS revisao, CAST(NULL AS TEXT) AS campanha FROM contas, autorizado
+      UNION ALL SELECT 'mestre', campanha, conta, NULL, NULL, NULL FROM mestres, autorizado
+      UNION ALL SELECT 'ficha', id, dono, dados, revisao, campanha FROM personagens, autorizado`,
+        conta.id, conta.senha, hash(token), agora());
+      return linhas.length ? linhas : null;
     },
     usuarios() {
       return db.consultar('SELECT id, usuario, admin, senha IS NOT NULL AS ativo FROM contas ORDER BY usuario');
@@ -119,20 +140,22 @@ export async function abrirBanco(caminho, urlBanco) {
       const itens = await db.consultar('SELECT id, revisao, dados FROM personagens WHERE dono = ? ORDER BY ' + db.ordem, dono);
       return itens.map(({ id, revisao, dados }) => ({ id, revisao, ficha: JSON.parse(dados) }));
     },
-    async mesa(mestre) {
+    async mesa(mestre, campanhaAdmin) {
+      const acesso = campanhasPermitidas(mestre, campanhaAdmin);
       const itens = await db.consultar(`SELECT m.campanha, p.dono, p.id, c.usuario, p.dados
-        FROM mestres m LEFT JOIN personagens p ON p.campanha = m.campanha
-        LEFT JOIN contas c ON c.id = p.dono WHERE m.conta = ? ORDER BY c.usuario, p.id`, mestre);
+        FROM (${acesso.sql}) m LEFT JOIN personagens p ON p.campanha = m.campanha
+        LEFT JOIN contas c ON c.id = p.dono ORDER BY c.usuario, p.id`, ...acesso.parametros);
       return itens.map(({ dados, ...item }) => {
         if (!dados) return item;
         const { nome, pv, pvMax } = JSON.parse(dados);
         return { ...item, nome, pv, pvMax };
       });
     },
-    async consultarFicha(mestre, dono, id) {
+    async consultarFicha(mestre, dono, id, campanhaAdmin) {
+      const acesso = campanhasPermitidas(mestre, campanhaAdmin);
       const item = await um(`SELECT p.dados, c.usuario FROM personagens p
-        JOIN mestres m ON m.campanha = p.campanha JOIN contas c ON c.id = p.dono
-        WHERE m.conta = ? AND p.dono = ? AND p.id = ?`, mestre, dono, id);
+        JOIN (${acesso.sql}) m ON m.campanha = p.campanha JOIN contas c ON c.id = p.dono
+        WHERE p.dono = ? AND p.id = ?`, ...acesso.parametros, dono, id);
       if (!item) return null;
       const ficha = JSON.parse(item.dados);
       delete ficha.diario;

@@ -32,6 +32,17 @@ async function abrirSQLite(caminho) {
         throw erro;
       }
     },
+    restaurar(comandos) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        if (db.prepare('SELECT 1 FROM contas LIMIT 1').get()) throw Error('O banco de destino precisa estar vazio.');
+        for (const [sql, ...valores] of comandos) db.prepare(sql).run(...valores);
+        db.exec('COMMIT');
+      } catch (erro) {
+        db.exec('ROLLBACK');
+        throw erro;
+      }
+    },
     ordem: 'rowid',
     fechar() { db.close(); },
   };
@@ -60,6 +71,24 @@ async function abrirPostgres(url) {
         DELETE FROM sessoes WHERE dono IN (SELECT id FROM alterada)
       ) SELECT id FROM alterada`, ...valores);
       return Boolean(conta);
+    },
+    async restaurar(comandos) {
+      const cliente = await pool.connect();
+      try {
+        await cliente.query('BEGIN');
+        await cliente.query('LOCK TABLE contas IN ACCESS EXCLUSIVE MODE');
+        if ((await cliente.query('SELECT 1 FROM contas LIMIT 1')).rowCount) throw Error('O banco de destino precisa estar vazio.');
+        for (const [sql, ...valores] of comandos) {
+          let i = 0;
+          await cliente.query(sql.replaceAll('?', () => '$' + ++i), valores);
+        }
+        await cliente.query('COMMIT');
+      } catch (erro) {
+        await cliente.query('ROLLBACK');
+        throw erro;
+      } finally {
+        cliente.release();
+      }
     },
     ordem: 'criado, id',
     fechar: () => pool.end(),

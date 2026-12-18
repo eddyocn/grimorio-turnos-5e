@@ -1,4 +1,5 @@
 import { avancarEfeitos, aplicarTurno, armas, atributos, estilosPatrulheiro, bloqueioConjuracao, buffsDaFicha, calcular, catalogoPersonagem, classes, classesDaFicha, configurarDanoDeBuff, custosMagia, demo, descansar, efeitosDoTurno, encerrarEfeito, estaPreparada, ganhoDePV, habilidadesTurno, limite, magias, magiasPorLivro, normalizar, opcoesGolpeDivino, podeConjurar, resumoDeMagia, rolarBonus, rolarGolpeDivino, rolarQueimadura, rolarTurno, saldoCanal, sinal, tipoDeConjuracao, validarMulticlasse } from './regras.mjs';
+import { montarArquivos } from './ficha-arquivo.mjs';
 import { dataDeSessaoValida } from './diario.mjs';
 import { equipamentoDefensivo, normalizarInventario, pocoes2014 } from './inventario.mjs';
 import { campanhas, rotuloCampanha } from './campanhas.mjs';
@@ -43,6 +44,8 @@ import { curaMagiaCB, duracoesCB, golpeDivinoCB, ladosInspiracao, nomeConto, per
   perfilResistenciaCB, rotulosEfeitosCB, testesConto, truqueDeDruidaCB } from './clerigo-bardo-2014.mjs';
 
 const paths = {
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  upload: '<path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
   bag: '<path d="M8 8V6a4 4 0 0 1 8 0v2M6 8h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM8 13h8v5H8z"/>',
   coins: '<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v4c0 1.7 2.7 3 6 3M3 10v4c0 1.7 2.7 3 6 3"/><ellipse cx="15" cy="13" rx="6" ry="3"/><path d="M9 13v4c0 1.7 2.7 3 6 3s6-1.3 6-3v-4"/>',
   brand: '<path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m12 2 5 14H7l5-14Zm-9 5 4 9-4 1m18-10-4 9 4 1m-14-1 5 6 5-6"/>',
@@ -204,7 +207,7 @@ function salvar() {
 }
 
 const inventarioUI = montarInventario({
-  $, armas, atributos, tipos: tiposBuff, escapar, icone, sinal, contexto: () => ({ id: ativo, ficha }),
+  $, armas, atributos, leitura: Boolean(leituraMestre), tipos: tiposBuff, escapar, icone, sinal, contexto: () => ({ id: ativo, ficha }),
   atualizar(inventario) {
     const registro = registros.get(ativo);
     if (!registro) throw Error('Abra um personagem antes de alterar o inventário.');
@@ -250,6 +253,7 @@ function renderFicha() {
   const r = calcular(ficha);
   const reservas = estadoDasSubclasses(ficha).recursos;
   inventarioUI.renderizar(ficha, r);
+  renderMagiasFicha(r);
   racasUI.renderizar(ficha, r.nivelTotal);
   renderEspacos('ficha',r);
   renderSaldosFicha(r, reservas);
@@ -3789,6 +3793,17 @@ $('form-subir-nivel').addEventListener('submit', ev => {
 
 $('editar').addEventListener('click', () => abrirEditor());
 $('avatar').addEventListener('click', () => abrirEditor());
+function criarPersonagem(dados) {
+  const id = crypto.randomUUID();
+  registros.set(id, { id, ficha: dados, revisao: null });
+  abrirPersonagem(id);
+  salvar();
+}
+
+if (!convidado && !leituraMestre) montarArquivos({
+  $, contaPrivada, fichaAtual: () => registros.get(ativo)?.ficha, rotuloClasses, criar: criarPersonagem,
+});
+
 $('novo-personagem').addEventListener('click', () => abrirEditor(true));
 ['fechar', 'cancelar'].forEach(id => $(id).addEventListener('click', () => dialogo.close()));
 dialogo.addEventListener('close', () => { entradaEmCurso = false; selecaoRetrato++; });
@@ -3919,15 +3934,10 @@ formulario.addEventListener('submit', ev => {
     return;
   }
   dialogo.close();
-  if (criandoFicha) {
-    const id = crypto.randomUUID();
-    registros.set(id, { id, ficha: editada, revisao: null });
-    abrirPersonagem(id);
-  } else {
-    ficha = editada;
-    limparSimulacao();
-    renderizar();
-  }
+  if (criandoFicha) return criarPersonagem(editada);
+  ficha = editada;
+  limparSimulacao();
+  renderizar();
   salvar();
 });
 
@@ -4520,10 +4530,12 @@ $('resultado').addEventListener('click', ev => {
 function mostrarFichaDoMestre() {
   const leitura = JSON.parse(leituraMestre.content.textContent);
   ficha = normalizar(leitura.ficha);
-  document.title = ficha.nome + ' · Área do Mestre';
   document.body.dataset.tela = 'ficha';
   document.querySelector('.brand').href = '/mesa#inicio';
-  document.querySelector('.nav').innerHTML = '<a href="/mestre">‹ Área do Mestre</a><a href="/mesa#inicio">Meus personagens</a>';
+  const voltar = leitura.campanhaAdmin ? 'Campanhas' : 'Área do Mestre';
+  document.title = ficha.nome + ' · ' + voltar;
+  const link = '/mestre' + (leitura.campanhaAdmin ? '?campanha=' + encodeURIComponent(leitura.campanhaAdmin) : '');
+  document.querySelector('.nav').innerHTML = '<a href="' + link + '">‹ ' + voltar + '</a><a href="/mesa#inicio">Meus personagens</a>';
   $('inicio').hidden = true;
   $('avatar').hidden = true;
   $('heroi').hidden = false;
@@ -4539,19 +4551,32 @@ function mostrarFichaDoMestre() {
   atualizar.textContent = 'Atualizar ficha';
   $('salvamento').after(atualizar);
 
-  const regras = calcular(ficha);
-  const grupos = regras.classesAtivas.map(({ id, classe }) => {
+  $('inventario-mestre').hidden = false;
+  $('mochila-mestre').append($('titulo-itens-inventario').closest('section'));
+}
+
+function renderMagiasFicha(regras) {
+  let total = 0;
+  let fixas = 0;
+  const grupos = regras.classesAtivas.map(({ id, classe, sempre }) => {
     const preparadas = catalogoPersonagem(ficha, regras, id)
-      .filter(magia => estaPreparada(ficha, regras, magia.id, id))
-      .sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome, 'pt-BR'));
+      .filter(magia => estaPreparada(ficha, regras, magia.id, id));
     if (!preparadas.length) return '';
-    return '<h4>' + escapar(classe.nome) + '</h4><div class="reference-list">' +
-      preparadas.map(magia => '<details><summary>' + (magia.nivel ? magia.nivel + 'º círculo' : 'Truque') +
-        ' · ' + escapar(magia.nome) + '</summary><p>' + escapar(magia.descricao || magia.efeito) + '</p></details>').join('') + '</div>';
+    total += preparadas.length;
+    const linhas = preparadas.map(magia => {
+      const fixa = sempre.has(magia.id);
+      if (fixa) fixas++;
+      const resumo = [magia.tempoDetalhe || magia.tempo, magia.alcance, magia.duracao].filter(Boolean).join(' · ');
+      return '<details><summary><span class="circulo-ficha">' + (magia.nivel ? magia.nivel + 'º círculo' : 'Truque') +
+        '</span> ' + escapar(magia.nome) + (fixa ? ' <small>✦ ' + (magia.nivel ? 'Sempre preparada' : 'Truque fixo') + '</small>' : '') +
+        '</summary><p>' + escapar(resumo) + '</p><p>' + escapar(magia.descricao || magia.efeito || '') + '</p></details>';
+    });
+    return '<h4>' + escapar(classe.nome) + '</h4><div class="reference-list">' + linhas.join('') + '</div>';
   }).join('');
-  if (grupos) $('detalhe-ataques-ficha').insertAdjacentHTML('afterend',
-    '<details class="willow-detalhe"><summary>' + icone('book') + 'Magias da ficha</summary>' +
-    '<div class="willow-detalhe-conteudo">' + grupos + '</div></details>');
+  $('total-magias-ficha').textContent = total ? total + (total === 1 ? ' magia' : ' magias') +
+    (fixas ? ' · ' + fixas + (fixas === 1 ? ' fixa' : ' fixas') : '') : 'Nenhuma magia equipada';
+  $('magias-ficha').innerHTML = grupos;
+  $('detalhe-magias-ficha').hidden = !total && Boolean(leituraMestre);
 }
 
 if (contaPrivada || convidado) {

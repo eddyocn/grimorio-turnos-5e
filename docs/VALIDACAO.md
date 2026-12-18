@@ -41,3 +41,12 @@ Abra [a mesa local](http://127.0.0.1:5173/mesa.html). Use personagens de teste n
 | **Tela pequena** | No celular ou na visualização móvel do navegador, percorra Ficha, Magias, Diário e Simulador e confira o acesso aos botões e filtros. |
 
 Para revisar a sincronização, use uma instância autenticada com D1. Edite a mesma ficha em duas abas carregadas no mesmo estado e confirme que uma gravação antiga recebe aviso de conflito em vez de substituir a edição mais nova.
+
+## Cópias e consulta das campanhas
+
+- Com uma ficha multiclasse, equipe uma magia e confira a seção **Magias equipadas**. Remova-a pelo grimório e confira a atualização da lista.
+- Exporte uma ficha com retrato, inventário, moedas e diário. Importe como cópia, recarregue e confira o conteúdo das duas. Teste cancelar, arquivo inválido e a troca para **Sem campanha**.
+- Confirme que o convidado e as fichas em leitura não oferecem exportação ou importação.
+- Abra **Campanhas** com o administrador e alterne entre as mesas. Com o mestre, confira o isolamento por campanha, a pesquisa e os filtros da mochila. Em ambos, confirme que os diários, fichas sem campanha e ações de edição ficam ausentes.
+- Baixe o arquivo administrativo em **Usuários**. Restaure em banco de teste vazio conforme o README e confira fichas, papéis e reativação. Confira a recusa de senha errada, cópia alterada, banco ocupado e usuário sem privilégios.
+- Execute `node --test tests/contas.test.mjs tests/ficha-arquivo.test.mjs` para validar acesso, cópias e restauração.

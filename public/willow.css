@@ -642,3 +642,38 @@ body[data-tela="compendio"] .character-content { margin-top: 0; }
   .topbar .brand { gap: 6px; }
   .topbar .nav a { padding: .45rem .42rem; }
 }
+
+.acoes-personagens { display: flex; flex-wrap: wrap; gap: 10px; }
+.acoes-personagens .subtle, #exportar-ficha { background: #231d37ed; border-color: #846d9a; color: var(--willow-claro); }
+.acoes-personagens .subtle:hover, #exportar-ficha:hover { background: #393054; }
+.ficha-cabecalho { align-items: center; flex-wrap: wrap; gap: 8px; }
+#exportar-ficha { margin-right: auto; min-height: 36px; font-size: .85rem; }
+#dialogo-importar .dialog-content, #previa-ficha { display: grid; gap: 15px; line-height: 1.45; color: var(--willow-suave); }
+#dialogo-importar .form-field, #previa-ficha, #arquivo-ficha { min-width: 0; max-width: 100%; }
+#arquivo-ficha { width: 100%; height: auto; padding: 8px; }
+#arquivo-ficha::file-selector-button { border: 1px solid #836b9b; background: #393050; color: var(--willow-claro); padding: 8px; border-radius: 8px; cursor: pointer; }
+.cartao-importar { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 14px; border: 1px solid #80658a; background: var(--willow-estrelas), #211c37; overflow-wrap: anywhere; }
+.cartao-importar strong { font: 600 1.55rem var(--serif); color: var(--willow-luz); }
+.cartao-importar .icon { width: 30px; height: 30px; color: var(--willow-luz); }
+#aviso-campanha-importar, #conteudo-importar { font-size: .88rem; }
+#erro-importar { color: #ffb6ac; }
+#magias-ficha .reference-list { margin: 6px 0 12px; gap: 7px; }
+#magias-ficha details { border-radius: 10px; padding: 0; background: #201c35; }
+#magias-ficha summary { padding: 12px; color: var(--willow-claro); font-weight: 600; }
+#magias-ficha summary::marker, #magias-ficha small { color: var(--willow-luz); }
+#magias-ficha small { display: inline-block; font-weight: 400; margin-left: 6px; }
+#magias-ficha p { margin: 0 14px 12px; line-height: 1.5; }
+.circulo-ficha { color: #c8b3ef; display: inline-block; min-width: 5.2em; font-weight: 400; }
+#mochila-mestre .panel { border: 0; padding: 0; background: transparent; box-shadow: none; }
+#mochila-mestre .inventory-item { position: relative; background: #211c36; }
+#mochila-mestre .inventory-item-head { padding-right: 9em; }
+#mochila-mestre .inventory-item[data-equipped] { border-color: #aa89a0; }
+#mochila-mestre .inventory-item h4 { font-size: 1.16rem; color: var(--willow-claro); }
+.estoque-mestre { position: absolute; right: 12px; top: 12px; }
+@media (max-width: 540px) {
+  .acoes-personagens { gap: 7px; }
+  .acoes-personagens .button { flex: 1 1 auto; font-size: .82rem; padding-inline: 7px; }
+  #mochila-mestre .inventory-item-head { padding-right: 0; }
+  .estoque-mestre { position: static; margin-top: 8px; }
+  #dialogo-importar .dialog-actions { flex-wrap: wrap; }
+}

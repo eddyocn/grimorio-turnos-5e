@@ -1,3 +1,4 @@
+import { protegerBackup } from './backup.mjs';
 import { createServer } from 'node:http';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -226,6 +227,18 @@ export async function iniciarContas({
         if (metodo === 'GET') return await usuarios(200);
         const form = await lerAlteracao();
         const acao = form.get('acao');
+        if (acao === 'backup') {
+          const senha = form.get('senha') || '';
+          const arquivo = senhaValida(senha) && await limitar('login:' + conta.usuario, async () => {
+            const linhas = await banco.dadosBackup(conta.usuario, senha, token);
+            return linhas && protegerBackup(linhas, senha);
+          });
+          if (!arquivo) return await usuarios(403, 'Confirme a senha atual do administrador para baixar o backup.');
+          const data = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
+          return resposta(res, 200, arquivo, 'application/octet-stream', {
+            'Content-Disposition': 'attachment; filename="grimorio-' + data + 'Z.willow"',
+          });
+        }
         if (acao === 'mestre') {
           const campanha = form.get('campanha');
           const mestre = form.get('mestre');
@@ -247,16 +260,19 @@ export async function iniciarContas({
         if (!conta) return redirecionar(res, '/entrar');
         let leitura;
         if (rota === '/mestre') {
-          if (!conta.mestre) throw new FalhaHttp(403, 'Acesso reservado aos mestres da campanha.');
+          if (!conta.admin && !conta.mestre) throw new FalhaHttp(403, 'Acesso reservado aos mestres e ao administrador.');
+          const campanhaAdmin = conta.admin ? (url.searchParams.get('campanha') ?? campanhas[0].id) : null;
+          if (conta.admin && !campanhas.some(c => c.id === campanhaAdmin)) throw new FalhaHttp(400, 'Campanha inválida.');
           const id = url.searchParams.get('id');
-          if (!id) return pagina(200, paginaMestre(await banco.mesa(conta.id)));
-          leitura = await banco.consultarFicha(conta.id, url.searchParams.get('dono'), id);
+          if (!id) return pagina(200, paginaMestre(await banco.mesa(conta.id, campanhaAdmin), campanhaAdmin));
+          leitura = await banco.consultarFicha(conta.id, url.searchParams.get('dono'), id, campanhaAdmin);
+          if (leitura && campanhaAdmin) leitura.campanhaAdmin = campanhaAdmin;
           if (!leitura) throw new FalhaHttp(404, 'Ficha indisponível.');
         }
         const paginaMesa = await readFile(new URL('mesa.html', publico), 'utf8');
         return pagina(200, paginaMesa.replace('<html lang="pt-BR">', '<html lang="pt-BR" data-conta-grimorio="' + conta.id + '">')
           .replace('</head>', '<link rel="stylesheet" href="/contas.css"></head>')
-          .replace('<!-- acesso-mestre -->', conta.mestre ? '<a href="/mestre"><span data-icon="spark"></span>Área do Mestre</a>' : '')
+          .replace('<!-- acesso-mestre -->', conta.admin || conta.mestre ? '<a href="/mestre"><span data-icon="spark"></span>' + (conta.admin ? 'Campanhas' : 'Área do Mestre') + '</a>' : '')
           .replace('<!-- controles-conta -->', () => controlesConta(conta, csrf))
           .replace('<!-- leitura-mestre -->', () => leitura ? dadosLeitura(leitura) : ''));
       }

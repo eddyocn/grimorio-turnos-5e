@@ -10,7 +10,7 @@ export function textoDanoAdicional({ dados, dado, fixo, tipo }) {
   return [dados ? dados + 'd' + dado : '', fixo || ''].filter(Boolean).join(' + ') + ' ' + tipo;
 }
 
-export function montarInventario({ $, armas, atributos, tipos, escapar, icone, contexto, atualizar, sinal }) {
+export function montarInventario({ $, armas, atributos, tipos, escapar, icone, contexto, atualizar, sinal, leitura = false }) {
   const lista = $('lista-inventario');
   const dialogo = $('dialogo-item');
   const form = $('form-item');
@@ -68,7 +68,7 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
     $('contagem-itens').textContent = itens.length + (itens.length === 1 ? ' item' : ' itens') +
       (itens.length !== inventario.itens.length ? ' de ' + inventario.itens.length : '');
     $('inventario-vazio').textContent = itens.length ? '' : inventario.itens.length ?
-      'Nenhum item corresponde aos filtros.' : 'Sua mochila está vazia. Use Novo item para adicionar equipamento ou suprimentos.';
+      'Nenhum item corresponde aos filtros.' : leitura ? 'A mochila está vazia.' : 'Sua mochila está vazia. Use Novo item para adicionar equipamento ou suprimentos.';
     lista.innerHTML = itens.map(item => {
       const cat = categoriasInventario[item.categoria];
       const nome = escapar(item.nome);
@@ -87,6 +87,7 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
         (item.quantidade ? '' : ' · Sem estoque') + '</p>' + atributos + '</div></div>' +
         (item.descricao ? '<details' + (abertas.has(item.id) ? ' open' : '') + '><summary>Descrição</summary><p class="inventory-description">' +
           escapar(item.descricao) + '</p></details>' : '') +
+        (leitura ? '<span class="chip estoque-mestre">Quantidade · ' + item.quantidade + '</span>' :
         '<div class="inventory-item-actions">' +
         '<button class="button subtle" type="button" data-inv="menos" aria-label="Remover uma unidade de ' + nome + '"' +
           (item.quantidade ? '' : ' disabled') + '>−</button><span class="stock" aria-label="Quantidade">' + item.quantidade + '</span>' +
@@ -96,7 +97,7 @@ export function montarInventario({ $, armas, atributos, tipos, escapar, icone, c
           (item.equipado ? 'Desequipar' : 'Equipar') + '</button>' : '') +
         (item.equipado && arma && !ativa ? '<button class="button subtle" type="button" data-inv="ativar">Usar nos ataques</button>' : '') +
         (item.categoria === 'consumivel' && !pocao && item.quantidade ? '<button class="button subtle" type="button" data-inv="menos">Consumir 1</button>' : '') +
-        '<button class="button subtle edit-item" type="button" data-inv="editar" aria-label="Editar ' + nome + '">Editar</button></div></li>';
+        '<button class="button subtle edit-item" type="button" data-inv="editar" aria-label="Editar ' + nome + '">Editar</button></div>') + '</li>';
     }).join('');
   }
 

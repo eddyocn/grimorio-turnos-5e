@@ -36,6 +36,10 @@ yarn-error.log*
 /.wrangler/
 /.sites-runtime/
 /.grimorio-dados/
+*.willow
+*.sqlite
+*.sqlite-*
+willow-ficha-*.json
 
 # Workspace scaffolding and publication archives
 /.agents/

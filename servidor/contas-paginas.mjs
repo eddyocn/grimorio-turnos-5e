@@ -112,6 +112,7 @@ export function paginaUsuarios(usuarios, csrf, erro, link, mestres, salvo) {
   const jogadores = usuarios.filter(item => !item.admin);
   return desenhar('Usuários', `
     <a href="/mesa#inicio">Voltar para Personagens</a>
+    <a href="/mestre">Consultar fichas por campanha</a>
     ${aviso(erro)}
     ${link ? `<label class="form-field">Link de uso único<input value="${escapar(link)}" readonly></label>
     <p>Envie o link no privado. Ele vale por sete dias.</p>` : ''}
@@ -121,6 +122,18 @@ export function paginaUsuarios(usuarios, csrf, erro, link, mestres, salvo) {
       <p>Use de 3 a 32 caracteres. Letras, números, pontos, hífens e sublinhados.</p>
       <button class="button primary" name="acao" value="criar">Criar acesso</button>
     </form>
+    <details class="willow-detalhe" id="backup">
+      <summary><span aria-hidden="true">✦</span><span>Backup administrativo<small>Contas, campanhas e fichas completas</small></span></summary>
+      <form method="post" action="/usuarios" class="form-conta willow-detalhe-conteudo">
+        ${campoProtecao(csrf)}
+        <p>A cópia inclui os diários privados e os retratos. Senhas, convites, códigos e sessões ficam de fora.</p>
+        <label class="form-field">Senha atual do administrador
+          <input type="password" name="senha" required autocomplete="current-password" maxlength="128">
+        </label>
+        <button class="button primary willow-acao" name="acao" value="backup">Baixar backup criptografado</button>
+        <p class="ajuda-conta">Guarde o arquivo .willow em local seguro. Para restaurá-lo em um banco vazio, você precisará da senha usada hoje, mesmo que mude depois.</p>
+      </form>
+    </details>
     <section id="mestres">
       <h2>Mestres das campanhas</h2>
       <p>Escolha quem pode consultar as fichas de cada mesa. O diário fica com o jogador.</p>
@@ -155,12 +168,15 @@ export function dadosLeitura(leitura) {
   return '<template id="leitura-mestre">' + escapar(JSON.stringify(leitura)) + '</template>';
 }
 
-export function paginaMestre(itens) {
+export function paginaMestre(itens, campanhaAdmin) {
+  const seletor = campanhaAdmin ? `<nav class="escolher-mesa" aria-label="Escolher campanha">
+    ${campanhas.map(({ id, nome }) => `<a href="/mestre?campanha=${id}"${id === campanhaAdmin ? ' aria-current="page"' : ''}>${escapar(nome)}</a>`).join('')}
+  </nav>` : '';
   const secoes = campanhas.map(({ id, nome }) => {
     const mesa = itens.filter(item => item.campanha === id);
     if (!mesa.length) return '';
     const lista = mesa.filter(item => item.id).map(item => {
-      const link = '/mestre?' + new URLSearchParams({ dono: item.dono, id: item.id });
+      const link = '/mestre?' + new URLSearchParams({ dono: item.dono, id: item.id, ...(campanhaAdmin ? { campanha: campanhaAdmin } : {}) });
       const vida = Number.isInteger(item.pv) && Number.isInteger(item.pvMax) ? item.pv + ' / ' + item.pvMax + ' PV' : '';
       return `<a class="ficha-mestre" href="${escapar(link)}">
         <span><strong>${escapar(item.nome || 'Personagem')}</strong><small>${escapar(item.usuario)}</small></span>
@@ -170,8 +186,8 @@ export function paginaMestre(itens) {
     return `<section class="mesa-mestre"><h2>${nome}</h2>
       ${lista || '<p>Ainda não há personagens nesta campanha.</p>'}</section>`;
   }).join('');
-  return desenhar('Área do Mestre', `<a href="/mesa#inicio">Voltar para meus personagens</a>
-    <p>Somente leitura · Abra uma ficha para consultar os detalhes.</p>${secoes}`);
+  return desenhar(campanhaAdmin ? 'Campanhas' : 'Área do Mestre', `<a href="/mesa#inicio">Voltar para meus personagens</a>
+    <p>Somente leitura · Consulte a ficha, as magias e o inventário de cada personagem.</p>${seletor}${secoes}`);
 }
 
 export function controlesConta({ admin, usuario }, csrf) {
