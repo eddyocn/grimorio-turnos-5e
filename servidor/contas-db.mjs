@@ -14,13 +14,34 @@ export const usuarioValido = nome => /^[a-z0-9][a-z0-9_.-]{2,31}$/.test(nome);
 export const limiteSenha = { minimo: 6, maximo: 128 };
 export const senhaValida = senha => senha.length >= limiteSenha.minimo && senha.length <= limiteSenha.maximo;
 
-async function chaveSenha(senha, sal) {
-  return derivar(senha, sal, 64, parametrosSenha);
+function novoCodigo() {
+  return randomBytes(16).toString('hex').toUpperCase().match(/.{4}/g).join('-');
+}
+
+function hashCodigo(codigo) {
+  return hash(codigo.replace(/[-\s]/g, '').toUpperCase());
 }
 
 export async function abrirBanco(caminho, urlBanco) {
   const db = await conectar(caminho, urlBanco);
   const um = async (...args) => (await db.consultar(...args))[0];
+
+  async function verificarSenha(usuario, senha) {
+    const conta = await um('SELECT id, senha FROM contas WHERE usuario = ?', usuario);
+    const [sal, esperada] = conta?.senha?.split(':') ?? ['0'.repeat(32), '0'.repeat(128)];
+    const chave = await derivar(senha, sal, 64, parametrosSenha);
+    if (!timingSafeEqual(chave, Buffer.from(esperada, 'hex')) || !conta?.senha) return null;
+    return conta;
+  }
+
+  async function definirSenha(senha, condicao, ...valores) {
+    const sal = randomBytes(16).toString('hex');
+    const chave = await derivar(senha, sal, 64, parametrosSenha);
+    const codigo = novoCodigo();
+    const alterou = await db.trocarSenha(`UPDATE contas SET senha = ?, recuperacao = ?, convite = NULL, vence_convite = NULL
+      WHERE ${condicao} RETURNING id`, [sal + ':' + chave.toString('hex'), hashCodigo(codigo), ...valores]);
+    return alterou ? codigo : null;
+  }
 
   return {
     fechar: db.fechar,
@@ -62,20 +83,24 @@ export async function abrirBanco(caminho, urlBanco) {
     convite(token) {
       return um('SELECT id, usuario FROM contas WHERE convite = ? AND vence_convite > ?', hash(token), agora());
     },
-    async ativar(token, senha) {
-      const conta = await this.convite(token);
-      if (!conta) return false;
-      const sal = randomBytes(16).toString('hex');
-      const chave = await chaveSenha(senha, sal);
-      return db.trocarSenha(`UPDATE contas SET senha = ?, convite = NULL, vence_convite = NULL
-        WHERE id = ? AND convite = ? AND vence_convite > ? RETURNING id`,
-        [sal + ':' + chave.toString('hex'), conta.id, hash(token), agora()]);
+    ativar(token, senha) {
+      return definirSenha(senha, 'convite = ? AND vence_convite > ?', hash(token), agora());
+    },
+    recuperar(usuario, codigo, senha) {
+      return definirSenha(senha, 'usuario = ? AND recuperacao = ?', usuario, hashCodigo(codigo));
+    },
+    async renovarCodigo(usuario, senha, token) {
+      const conta = await verificarSenha(usuario, senha);
+      if (!conta) return null;
+      const codigo = novoCodigo();
+      const alterou = await um(`UPDATE contas SET recuperacao = ? WHERE id = ? AND senha = ?
+        AND EXISTS (SELECT 1 FROM sessoes WHERE dono = contas.id AND token = ? AND vence > ?) RETURNING id`,
+        hashCodigo(codigo), conta.id, conta.senha, hash(token), agora());
+      return alterou ? codigo : null;
     },
     async autenticar(usuario, senha) {
-      const conta = await um('SELECT id, senha FROM contas WHERE usuario = ?', usuario);
-      const [sal, esperada] = conta?.senha?.split(':') ?? ['0'.repeat(32), '0'.repeat(128)];
-      const chave = await chaveSenha(senha, sal);
-      if (!timingSafeEqual(chave, Buffer.from(esperada, 'hex')) || !conta?.senha) return null;
+      const conta = await verificarSenha(usuario, senha);
+      if (!conta) return null;
       const token = segredo();
       await db.consultar('DELETE FROM sessoes WHERE vence <= ?', agora());
       // Confere a senha novamente depois da derivação assíncrona.
@@ -85,7 +110,7 @@ export async function abrirBanco(caminho, urlBanco) {
       return sessao ? { token, prazoSessao } : null;
     },
     sessao(token) {
-      return token && um(`SELECT contas.id, usuario, admin,
+      return token && um(`SELECT contas.id, usuario, admin, recuperacao IS NOT NULL AS "temCodigo",
         EXISTS (SELECT 1 FROM mestres WHERE conta = contas.id) AS mestre
         FROM sessoes JOIN contas ON contas.id = dono WHERE token = ? AND vence > ?`, hash(token), agora());
     },

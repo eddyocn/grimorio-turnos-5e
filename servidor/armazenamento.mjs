@@ -9,6 +9,10 @@ async function abrirSQLite(caminho) {
   return {
     esquema(sql) {
       db.exec(sql);
+      const contas = db.prepare('PRAGMA table_info(contas)').all();
+      if (!contas.some(coluna => coluna.name === 'recuperacao')) {
+        db.exec('ALTER TABLE contas ADD COLUMN recuperacao TEXT');
+      }
       const colunas = db.prepare('PRAGMA table_info(personagens)').all();
       if (!colunas.some(coluna => coluna.name === 'campanha')) {
         db.exec('ALTER TABLE personagens ADD COLUMN campanha TEXT');
@@ -49,7 +53,7 @@ async function abrirPostgres(url) {
     return resultado.rows;
   };
   return {
-    esquema: sql => pool.query(sql),
+    esquema: sql => pool.query(sql + 'ALTER TABLE contas ADD COLUMN IF NOT EXISTS recuperacao TEXT;'),
     consultar,
     async trocarSenha(sql, valores) {
       const [conta] = await consultar(`WITH alterada AS (${sql}), encerradas AS (
@@ -68,7 +72,7 @@ export async function conectar(caminho, urlBanco) {
     await db.esquema(`
       CREATE TABLE IF NOT EXISTS contas (
         id TEXT PRIMARY KEY, usuario TEXT NOT NULL UNIQUE, admin INTEGER NOT NULL DEFAULT 0,
-        senha TEXT, convite TEXT UNIQUE, vence_convite INTEGER
+        senha TEXT, convite TEXT UNIQUE, vence_convite INTEGER, recuperacao TEXT
       );
       CREATE UNIQUE INDEX IF NOT EXISTS administrador_unico ON contas(admin) WHERE admin = 1;
       CREATE TABLE IF NOT EXISTS sessoes (

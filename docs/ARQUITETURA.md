@@ -49,6 +49,10 @@ Na publicação hospedada, [`/api/ficha`](../app/api/ficha/route.ts) usa a ident
 
 `public/campanhas.mjs` define as mesas disponíveis. A coluna `personagens.campanha` acompanha a ficha na mesma gravação. A tabela `mestres` associa cada campanha a uma conta pelo ID. O servidor verifica o vínculo nas consultas de lista e detalhe em `GET /mestre`. A página de leitura usa o mesmo painel de atributos e habilidades, recebe a ficha sem o diário e fica fora da fila de salvamento. A rota de gravação continua vinculada ao dono da sessão.
 
+O código de recuperação tem 128 bits aleatórios. O banco armazena seu hash SHA-256. A atualização condicional da senha troca o hash de recuperação e cancela convites e sessões na mesma transação. Uma conta criada antes dessa atualização pode cadastrar um código com a senha atual em `/conta`.
+
+A rota `/convidado` entrega a mesa sem identidade de conta. O cliente inicializa uma lista vazia, mantém as fichas na memória e ignora o armazenamento do navegador e a sincronização com a API. O retorno pelo cache de navegação recarrega a mesa.
+
 Os formulários usam um código assinado e vinculado ao cookie do navegador e à sessão nas páginas privadas. Assim, o convite e o login funcionam quando o navegador omite a origem, com validação do código em cada envio.
 
 ## Build e hospedagem

@@ -82,20 +82,39 @@ test('convites, login, fichas privadas e redefinição pela área de usuários',
     senha: 'senha-admin-de-teste', confirmacao: 'senha-admin-de-teste' };
   assert.equal((await enviarFormulario('/convite', camposAdmin, outroNavegador.cookie, 'null')).status, 403);
   assert.equal((await enviarFormulario('/convite', { ...camposAdmin, csrf: '' }, conviteAdmin.cookie, 'https://outro.example')).status, 403);
-  assert.equal((await enviarFormulario('/convite', camposAdmin, conviteAdmin.cookie, 'null')).status, 303);
+  const cadastro = await enviarFormulario('/convite', camposAdmin, conviteAdmin.cookie, 'null');
+  assert.equal(cadastro.status, 200);
+  assert.match(await cadastro.text(), /class="codigo-recuperacao"/);
   assert.equal((await pedir(app.conviteAdmin)).status, 410);
   const admin = await entrar('admin', 'senha-admin-de-teste', 'null');
   assert.match(admin.html, /href="\/usuarios"/);
   assert.match(admin.html, /<title>Grimório do Willow<\/title>/);
   assert.match(admin.html, /<img src="\.\/willow-ceu-na-agua\.webp"/);
 
+  await t.test('convidado abre uma mesa isolada mesmo com sessão ativa em outra aba', async () => {
+    assert.match(paginaLogin, /href="\/convidado"/);
+    assert.match(paginaLogin, /href="\/recuperar"/);
+    for (const headers of [{}, admin.headers]) {
+      const resp = await pedir('/convidado', { headers });
+      assert.equal(resp.status, 200);
+      assert.equal(resp.headers.get('set-cookie'), null);
+      const html = await resp.text();
+      assert.match(html, /data-convidado/);
+      assert.doesNotMatch(html, /data-conta-grimorio|href="\/(usuarios|conta|mestre)"/);
+    }
+    assert.equal((await pedir('/conta')).headers.get('location'), '/entrar');
+    assert.equal((await pedir('/api/ficha', { method: 'POST' })).status, 401);
+    assert.equal((await pedir('/api/ficha', { method: 'PUT' })).status, 401);
+    assert.deepEqual(await lista(admin), []);
+  });
+
   const conviteA = await convidar(admin, 'jogador-a');
   const descartado = await convidar(admin, 'jogador-b');
   const conviteB = await convidar(admin, 'jogador-b', 'redefinir');
   assert.equal((await pedir(descartado)).status, 410);
   assert.equal((await definir(conviteA, 'curta')).status, 400);
-  assert.equal((await definir(conviteA, 'lua246')).status, 303);
-  assert.equal((await definir(conviteB, 'senha-jogador-b')).status, 303);
+  assert.equal((await definir(conviteA, 'lua246')).status, 200);
+  assert.equal((await definir(conviteB, 'senha-jogador-b')).status, 200);
   const a = await entrar('jogador-a', 'lua246');
   const b = await entrar('jogador-b', 'senha-jogador-b');
   assert.doesNotMatch(a.html, /href="\/usuarios"/);
@@ -124,7 +143,7 @@ test('convites, login, fichas privadas e redefinição pela área de usuários',
     const consultar = (conta, rota = '/mestre') => pedir(rota, { headers: conta.headers });
     const john = b;
     const convite = await convidar(admin, 'mestre-strahd');
-    assert.equal((await definir(convite, 'estrelas')).status, 303);
+    assert.equal((await definir(convite, 'estrelas')).status, 200);
     const gostoso = await entrar('mestre-strahd', 'estrelas');
     assert.equal((await consultar(gostoso)).status, 403);
     assert.equal((await vincular('invalida', john)).status, 400);
@@ -162,7 +181,7 @@ test('convites, login, fichas privadas e redefinição pela área de usuários',
 
   const antesDeReiniciar = await lista(a);
   const reset = await convidar(admin, 'jogador-a', 'redefinir');
-  assert.equal((await definir(reset, 'outra-senha-para-a')).status, 303);
+  assert.equal((await definir(reset, 'outra-senha-para-a')).status, 200);
   assert.equal((await pedir('/api/ficha', { headers: a.headers })).status, 401);
   assert.equal((await postar('/entrar', { usuario: 'jogador-a', senha: 'lua246' })).status, 401);
   const novoA = await entrar('jogador-a', 'outra-senha-para-a');
@@ -174,4 +193,35 @@ test('convites, login, fichas privadas e redefinição pela área de usuários',
   assert.equal(app.conviteAdmin, null);
   assert.deepEqual(await lista(await entrar('jogador-a', 'outra-senha-para-a')), antesDeReiniciar);
   assert.equal((await pedir('/mestre', { headers: b.headers })).status, 200);
+
+  await t.test('recuperação troca o código, encerra sessões e preserva as fichas', async () => {
+    const lerCodigo = async resp => {
+      assert.equal(resp.status, 200);
+      const codigo = (await resp.text()).match(/class="codigo-recuperacao">([A-F0-9-]+)</)?.[1];
+      assert.equal(codigo?.length, 39);
+      return codigo;
+    };
+    const jogador = await entrar('jogador-a', 'outra-senha-para-a');
+    const gerar = senha => postar('/conta', { senha }, jogador.cookie);
+    const recuperar = (codigo, usuario = 'jogador-a') => postar('/recuperar', {
+      usuario, codigo, senha: 'luz-da-lua', confirmacao: 'luz-da-lua',
+    });
+    assert.equal((await gerar('incorreta')).status, 401);
+    const anterior = await lerCodigo(await gerar('outra-senha-para-a'));
+    const codigo = await lerCodigo(await gerar('outra-senha-para-a'));
+    assert.notEqual(anterior, codigo);
+    assert.equal((await recuperar(anterior)).status, 400);
+    assert.equal((await recuperar(codigo, 'jogador-b')).status, 400);
+    assert.equal((await enviarFormulario('/recuperar', {}, '')).status, 403);
+    const link = await convidar(admin, 'jogador-a', 'redefinir');
+    const tentativas = await Promise.all([recuperar(codigo.toLowerCase()), recuperar(codigo)]);
+    assert.deepEqual(tentativas.map(r => r.status).sort(), [200, 400]);
+    const novo = await lerCodigo(tentativas.find(resp => resp.ok));
+    assert.notEqual(codigo, novo);
+    assert.equal((await pedir(link)).status, 410);
+    assert.equal((await pedir('/api/ficha', { headers: jogador.headers })).status, 401);
+    assert.equal((await recuperar(codigo)).status, 400);
+    assert.deepEqual(await lista(await entrar('jogador-a', 'luz-da-lua')), antesDeReiniciar);
+    assert.equal((await pedir('/mestre', { headers: b.headers })).status, 200);
+  });
 });

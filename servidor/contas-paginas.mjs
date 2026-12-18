@@ -34,18 +34,27 @@ const desenhar = (titulo, conteudo, login = false) => `<!doctype html>
 const aviso = erro => erro ? '<p role="alert" class="aviso-conta">' + escapar(erro) + '</p>' : '';
 const campoProtecao = codigo => '<input type="hidden" name="csrf" value="' + escapar(codigo) + '">';
 const campoUsuario = '<label class="form-field">Usuário<input name="usuario" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false"></label>';
-const senha = (nova = false) => `<label class="form-field">Senha<input name="senha" type="password" required maxlength="${limiteSenha.maximo}" ${nova ? `minlength="${limiteSenha.minimo}" autocomplete="new-password"` : 'autocomplete="current-password"'}></label>`;
+const senha = (nova = false) => `<label class="form-field">${nova ? 'Nova senha' : 'Senha'}<input name="senha" type="password" required maxlength="${limiteSenha.maximo}" ${nova ? `minlength="${limiteSenha.minimo}" autocomplete="new-password"` : 'autocomplete="current-password"'}></label>`;
 
-export function paginaEntrar(csrf, erro, senhaDefinida, primeiroAcesso) {
+const camposNovaSenha = `
+      ${senha(true)}
+      <label class="form-field">Confirme a senha<input name="confirmacao" type="password" autocomplete="new-password" minlength="${limiteSenha.minimo}" maxlength="${limiteSenha.maximo}" required></label>
+      <p>Use pelo menos ${limiteSenha.minimo} caracteres.</p>`;
+
+export function paginaEntrar(csrf, erro, primeiroAcesso) {
   return desenhar('Entrar', `
-    ${senhaDefinida ? '<p role="status">Senha definida. Entre com seu usuário.</p>' : ''}${aviso(erro)}
+    ${aviso(erro)}
     <form method="post" action="/entrar" class="form-conta">
       ${campoProtecao(csrf)}
       ${campoUsuario}${senha()}
       <button class="button primary willow-acao">Entrar</button>
     </form>
     ${primeiroAcesso ? '<a href="' + escapar(primeiroAcesso) + '">Configurar administrador</a>' : ''}
-    <p class="ajuda-conta">Precisa de acesso ou esqueceu sua senha? Fale com o administrador do grupo.</p>`, true);
+    <a href="/recuperar">Esqueci minha senha</a>
+    <div class="ajuda-conta">
+      <a class="button subtle acao-conta" href="/convidado">Entrar como convidado</a>
+      <p>Experimente sem cadastro. Ao sair ou recarregar a página, você perde as alterações.</p>
+    </div>`, true);
 }
 
 export function paginaConvite(conta, token, csrf, erro) {
@@ -56,11 +65,47 @@ export function paginaConvite(conta, token, csrf, erro) {
     <form method="post" action="/convite" class="form-conta">
       ${campoProtecao(csrf)}
       <input type="hidden" name="token" value="${escapar(token)}">
-      ${senha(true)}
-      <label class="form-field">Confirme a senha<input name="confirmacao" type="password" autocomplete="new-password" minlength="${limiteSenha.minimo}" maxlength="${limiteSenha.maximo}" required></label>
-      <p>Use pelo menos ${limiteSenha.minimo} caracteres.</p>
+      ${camposNovaSenha}
       <button class="button primary">Salvar senha</button>
     </form>`);
+}
+
+export function paginaRecuperar(csrf, erro) {
+  return desenhar('Recuperar senha', `
+    <p>Use o código que você guardou ao definir sua senha.</p>
+    ${aviso(erro)}
+    <form method="post" action="/recuperar" class="form-conta">
+      ${campoProtecao(csrf)}${campoUsuario}
+      <label class="form-field">Código de recuperação
+        <input name="codigo" required autocomplete="off" maxlength="80" spellcheck="false" autocapitalize="characters">
+      </label>
+      ${camposNovaSenha}
+      <button class="button primary">Redefinir senha</button>
+    </form>
+    <a href="/entrar">Voltar ao login</a>
+    <p class="ajuda-conta">Perdeu o código? Peça um link de redefinição ao administrador do grupo.</p>`);
+}
+
+export function paginaConta(conta, csrf, erro) {
+  return desenhar('Minha conta', `
+    <p>Usuário <strong>${escapar(conta.usuario)}</strong></p>
+    <h2>Recuperação de senha</h2>
+    <p>${conta.temCodigo ? 'Você já tem um código. Gerar outro invalida o anterior.' :
+      'Gere um código para recuperar sua conta se esquecer a senha.'}</p>
+    ${aviso(erro)}
+    <form method="post" action="/conta" class="form-conta">
+      ${campoProtecao(csrf)}${senha()}
+      <button class="button primary">${conta.temCodigo ? 'Gerar novo código' : 'Gerar código de recuperação'}</button>
+    </form>
+    <a href="/mesa#inicio">Voltar para Personagens</a>`);
+}
+
+export function paginaCodigo(usuario, codigo, redefiniu) {
+  return desenhar(redefiniu ? 'Senha definida' : 'Código gerado', `
+    <p>Guarde o código de recuperação de <strong>${escapar(usuario)}</strong> em um lugar seguro. Ele aparece só agora e vale para uma recuperação.</p>
+    <code class="codigo-recuperacao">${escapar(codigo)}</code>
+    <p>Se esquecer a senha, escolha <strong>Esqueci minha senha</strong> no login e informe esse código.</p>
+    <a class="button primary acao-conta" href="${redefiniu ? '/entrar' : '/mesa#inicio'}">${redefiniu ? 'Ir para o login' : 'Voltar para Personagens'}</a>`);
 }
 
 export function paginaUsuarios(usuarios, csrf, erro, link, mestres, salvo) {
@@ -131,7 +176,7 @@ export function paginaMestre(itens) {
 
 export function controlesConta({ admin, usuario }, csrf) {
   return `<div class="controles-conta">
-    <span>${escapar(usuario)}</span>
+    <a class="button subtle minha-conta" href="/conta" title="${escapar(usuario)}">Minha conta</a>
     ${admin ? '<a class="button subtle" href="/usuarios">Usuários</a>' : ''}
     <form method="post" action="/sair">${campoProtecao(csrf)}<button class="button subtle">Sair</button></form>
   </div>`;

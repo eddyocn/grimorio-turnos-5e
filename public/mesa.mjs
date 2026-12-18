@@ -72,6 +72,7 @@ const escapar = valor => String(valor).replace(/[&<>"']/g, letra => ({ '&': '&am
 const chave = 'grimorio-personagens-v2';
 const api = new URL('./api/ficha', location.href).pathname;
 const contaPrivada = document.documentElement.dataset.contaGrimorio;
+const convidado = document.documentElement.hasAttribute('data-convidado');
 const leituraMestre = $('leitura-mestre');
 const cabecalhosConta = contaPrivada ? { 'X-Grimorio-Conta': contaPrivada } : {};
 const limiteEnvioFicha = 1_048_576;
@@ -87,7 +88,7 @@ function lerLocal() {
   return { ativo: '', registros: [] };
 }
 
-const local = contaPrivada ? { ativo: '', registros: [] } : lerLocal();
+const local = contaPrivada || convidado ? { ativo: '', registros: [] } : lerLocal();
 const registros = new Map(local.registros.map(item => [item.id, { ...item, ficha: normalizar(item.ficha) }]));
 let ativo = registros.has(local.ativo) ? local.ativo : registros.keys().next().value || '';
 let ficha = registros.get(ativo)?.ficha || normalizar(demo);
@@ -105,12 +106,13 @@ function status(txt, sucesso = true) {
 }
 
 function salvarLocal() {
-  if (contaPrivada) return false;
+  if (contaPrivada || convidado) return false;
   try { localStorage.setItem(chave, JSON.stringify({ ativo, registros: [...registros.values()] })); return true; }
   catch { return false; }
 }
 
 function atualizarStatus(gravou = true) {
+  if (convidado) return status('', false);
   const item = registros.get(ativo);
   if (item?.conflito) status(contaPrivada ? 'Ficha editada em outro dispositivo. Esta edição está pendente.' :
     'Ficha editada em outro dispositivo. Cópia no navegador.', false);
@@ -195,6 +197,7 @@ function salvar() {
   const item = registros.get(ativo);
   if (!item) return;
   item.ficha = ficha;
+  if (convidado) return;
   item.pendente = true;
   atualizarStatus(salvarLocal());
   void enviarFicha(item);
@@ -4551,8 +4554,10 @@ function mostrarFichaDoMestre() {
     '<div class="willow-detalhe-conteudo">' + grupos + '</div></details>');
 }
 
-if (contaPrivada) {
+if (contaPrivada || convidado) {
   window.addEventListener('pageshow', evento => { if (evento.persisted) location.reload(); });
+}
+if (contaPrivada) {
   window.addEventListener('beforeunload', evento => {
     if ([...registros.values()].some(registro => registro.pendente)) evento.preventDefault();
   });
@@ -4560,12 +4565,14 @@ if (contaPrivada) {
 if (leituraMestre) {
   mostrarFichaDoMestre();
 } else {
-  window.addEventListener('focus', abrirNuvem);
-  window.addEventListener('online', abrirNuvem);
   navegar();
   renderizar();
   listarClassesCompendio();
   atualizarStatus();
-  void abrirNuvem();
+  if (!convidado) {
+    window.addEventListener('focus', abrirNuvem);
+    window.addEventListener('online', abrirNuvem);
+    void abrirNuvem();
+  }
 }
 

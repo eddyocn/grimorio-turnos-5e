@@ -5,7 +5,8 @@ import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abrirBanco, limiteSenha, normalizarUsuario, senhaValida, usuarioValido } from './contas-db.mjs';
 import { campanhas } from '../public/campanhas.mjs';
-import { paginaMestre, dadosLeitura, controlesConta, paginaConvite, paginaEntrar, paginaUsuarios } from './contas-paginas.mjs';
+import { paginaMestre, dadosLeitura, controlesConta, paginaConvite, paginaEntrar, paginaUsuarios,
+  paginaRecuperar, paginaConta, paginaCodigo } from './contas-paginas.mjs';
 
 const publico = new URL('../public/', import.meta.url);
 const tokenValido = token => /^[A-Za-z0-9_-]{43}$/.test(token);
@@ -51,6 +52,7 @@ function resposta(res, status, conteudo, tipo = 'text/html; charset=utf-8', head
 
 const json = (res, status, dados) => resposta(res, status, JSON.stringify(dados), 'application/json; charset=utf-8');
 const redirecionar = (res, destino, headers) => resposta(res, 303, '', 'text/plain; charset=utf-8', { ...headers, Location: destino });
+const erroSenha = 'Use de ' + limiteSenha.minimo + ' a ' + limiteSenha.maximo + ' caracteres e confirme a mesma senha.';
 const linkConvite = (origem, token) => origem + '/convite?t=' + token;
 
 function limitarSenhas() {
@@ -125,6 +127,13 @@ export async function iniciarContas({
         });
         if (dados) return resposta(res, 200, dados, tipo);
       }
+      if (metodo === 'GET' && rota === '/convidado') {
+        const mesa = await readFile(new URL('mesa.html', publico), 'utf8');
+        return resposta(res, 200, mesa.replace('<html lang="pt-BR">', '<html lang="pt-BR" data-convidado>')
+          .replace('</head>', '<link rel="stylesheet" href="/contas.css"></head>')
+          .replace('<!-- controles-conta -->', '<a class="button subtle" href="/entrar">Sair</a>')
+          .replace('<!-- aviso-convidado -->', '<p class="aviso-convidado">Convidado · Tudo será descartado ao sair ou recarregar.</p>'));
+      }
       const token = lerCookie(req, nomeCookie);
       const conta = tokenValido(token) && await banco.sessao(token);
       if (rota === '/api/ficha') return await personagens(req, res, url, conta, token);
@@ -132,7 +141,7 @@ export async function iniciarContas({
       const nonceRecebido = lerCookie(req, nomeCookieFormulario);
       const temNonce = tokenValido(nonceRecebido);
       const nonce = temNonce ? nonceRecebido : randomBytes(32).toString('base64url');
-      const sessaoDoFormulario = rota === '/entrar' || rota === '/convite' ? '' : conta ? token : '';
+      const sessaoDoFormulario = conta && !['/entrar', '/convite', '/recuperar'].includes(rota) ? token : '';
       const csrf = assinarFormulario(nonce, sessaoDoFormulario);
       // O valor assinado vincula o formulário ao navegador e, nas áreas privadas, à sessão autenticada.
       const pagina = (status, html) => resposta(res, status, html, undefined, temNonce ? {} : {
@@ -151,7 +160,7 @@ export async function iniciarContas({
         if (metodo === 'GET') {
           if (conta) return redirecionar(res, '/mesa#inicio');
           const configurar = !https && convite && await banco.convite(convite) ? linkConvite(origem, convite) : null;
-          return pagina(200, paginaEntrar(csrf, '', url.searchParams.has('senha'), configurar));
+          return pagina(200, paginaEntrar(csrf, '', configurar));
         }
         if (metodo === 'POST') {
           const form = await lerAlteracao();
@@ -165,6 +174,31 @@ export async function iniciarContas({
         }
       }
 
+      if (rota === '/conta' && metodo !== 'PUT') {
+        if (!conta) return redirecionar(res, '/entrar');
+        if (metodo === 'GET') return pagina(200, paginaConta(conta, csrf));
+        const form = await lerAlteracao();
+        const senha = form.get('senha') || '';
+        const codigo = senhaValida(senha) && await limitar('login:' + conta.usuario,
+          () => banco.renovarCodigo(conta.usuario, senha, token));
+        if (!codigo) return pagina(401, paginaConta(conta, csrf, 'Confira sua senha atual.'));
+        return pagina(200, paginaCodigo(conta.usuario, codigo, false));
+      }
+
+      if (rota === '/recuperar' && metodo !== 'PUT') {
+        if (metodo === 'GET') return pagina(200, paginaRecuperar(csrf));
+        const form = await lerAlteracao();
+        const usuario = normalizarUsuario(form.get('usuario') || '');
+        const codigo = form.get('codigo') || '';
+        const senha = form.get('senha') || '';
+        if (!senhaValida(senha) || senha !== form.get('confirmacao'))
+          return pagina(400, paginaRecuperar(csrf, erroSenha));
+        const novo = usuarioValido(usuario) && codigo && await limitar('recuperacao:' + usuario,
+          () => banco.recuperar(usuario, codigo, senha));
+        if (!novo) return pagina(400, paginaRecuperar(csrf, 'Usuário ou código de recuperação inválido.'));
+        return pagina(200, paginaCodigo(usuario, novo, true));
+      }
+
       if (rota === '/convite' && metodo !== 'PUT') {
         const form = metodo === 'POST' ? await lerAlteracao() : null;
         const codigo = (form ? form.get('token') : url.searchParams.get('t')) || '';
@@ -173,10 +207,9 @@ export async function iniciarContas({
         if (!form) return pagina(200, paginaConvite(destino, codigo, csrf));
         const senha = form.get('senha') || '';
         if (!senhaValida(senha) || senha !== form.get('confirmacao'))
-          return pagina(400, paginaConvite(destino, codigo, csrf,
-            'Use de ' + limiteSenha.minimo + ' a ' + limiteSenha.maximo + ' caracteres e confirme a mesma senha.'));
-        const ativou = await limitar('convite:' + destino.id, () => banco.ativar(codigo, senha));
-        return ativou ? redirecionar(res, '/entrar?senha=definida') : resposta(res, 410, paginaConvite());
+          return pagina(400, paginaConvite(destino, codigo, csrf, erroSenha));
+        const novo = await limitar('convite:' + destino.id, () => banco.ativar(codigo, senha));
+        return novo ? pagina(200, paginaCodigo(destino.usuario, novo, true)) : resposta(res, 410, paginaConvite());
       }
 
       if (rota === '/sair' && metodo === 'POST') {

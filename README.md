@@ -73,6 +73,14 @@ Abra [o login local](http://127.0.0.1:5174/entrar) e clique em **Configurar admi
 
 O armazenamento por conta começa com uma lista vazia. Para levar as fichas já criadas na edição do ChatGPT Sites ou na versão que usa o navegador, será necessário um fluxo de exportação e importação. No teste local, os links apontam para o próprio computador. Os convites para os jogadores entram na etapa de publicação.
 
+### Convidados e recuperação de senha
+
+Escolha **Entrar como convidado** para experimentar a mesa com personagens temporários. Fichas, inventário e diário ficam na memória da aba. É possível alternar entre as seções e os personagens. Sair, fechar ou recarregar a página descarta os dados. A mesa temporária começa vazia e fica fora das campanhas.
+
+Ao definir ou recuperar a senha, guarde o código de recuperação mostrado uma única vez. Quem já tem uma conta pode abrir **Minha conta**, confirmar a senha atual e gerar o código. Isso também vale para o administrador. Gerar outro código invalida o anterior.
+
+Em **Esqueci minha senha**, informe o usuário e o código, digite e confirme a nova senha e guarde o novo código. A troca encerra as sessões anteriores e invalida os links de redefinição pendentes. Um jogador que perder o código pode solicitar um link diretamente ao administrador.
+
 ### Campanhas e Área do Mestre
 
 Em **Usuários → Mestres das campanhas**, vincule a conta de Gostoso a **Curse of Strahd** e a de John a **Descida a Avernus**. Salve cada vínculo. Escolha **Sem acesso atribuído** para revogar o acesso. A permissão depende do vínculo definido pelo administrador, independentemente do nome de usuário.
